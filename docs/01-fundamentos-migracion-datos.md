@@ -38,27 +38,142 @@ Cualquiera de estas operaciones debe garantizar tres propiedades:
 
 ## 3. Estrategias de migración: las 7R
 
-AWS clasifica las estrategias de migración de aplicaciones en siete categorías, conocidas como **las 7R**. Aunque se formulan para aplicaciones completas, condicionan directamente qué se hace con los datos.
+Una **estrategia de migración** es la forma en que se traslada a la nube una aplicación concreta, junto con sus datos. AWS clasifica las posibles estrategias en siete categorías, conocidas como **las 7R** por su nombre en inglés. Aunque se formulan para aplicaciones completas, cada una determina qué se hace con los datos: si se copian tal cual, si se trasladan a un servicio gestionado, si se transforman o si simplemente se archivan.
 
-| Estrategia                                                     | Descripción                                                                                                                                                                                                                                                          | Implicación para los datos                                                                                                        |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| **Retire** (retirar)                                           | Se elimina la aplicación porque ya no aporta valor.                                                                                                                                                                                                                  | Archivado a largo plazo o borrado controlado.                                                                                     |
-| **Retain** (retener)                                           | Se mantiene en local, de momento.                                                                                                                                                                                                                                    | Posible sincronización híbrida.                                                                                                   |
-| **Rehost** (*lift and shift*)                                  | Se mueven las aplicaciones del entorno de origen al entorno Nube de AWS sin realizar ningún cambio en la aplicación.                                                                                                                                                 | Copia de discos o volúmenes completos.                                                                                            |
-| **Relocate** (reubicar)                                        | Se trasladan muchos servidores a la vez desde la plataforma local a su versión en la nube, o se mueven instancias u objetos de AWS a otra VPC, región o cuenta (p. ej., una instancia de Amazon RDS a otra cuenta). Sin cambios en la aplicación ni en la operación. | Los datos viajan con la plataforma o mediante instantáneas compartidas, copias entre regiones o replicación de S3.                |
-| **Repurchase** (*drop and shop*)                               | Sustituye la aplicación por una versión o producto diferente.                                                                                                                                                                                                        | Exportación, mapeo e importación en el formato del nuevo producto.                                                                |
-| **Replatform** (*lift, tinker and shift* o *lift and reshape*) | Se traslada con optimizaciones, pocas o muchas según los objetivos: servicio gestionado o sin servidor, sistema operativo actualizado, procesadores Graviton, paso de Windows a Linux o de máquinas virtuales a contenedores.                                        | Migración de bases de datos a servicios gestionados; el estado de los contenedores pasa a EFS, S3 o una base de datos gestionada. |
-| **Refactor** (rediseñar)                                       | Se reescribe la aplicación para aprovechar servicios nativos de la nube.                                                                                                                                                                                             | Transformación de esquemas y formatos.                                                                                            |
+La estrategia se decide **aplicación por aplicación**, normalmente en la fase de evaluación del proyecto. Una misma empresa suele aplicar varias a la vez. Para verlo, en este apartado se usa un caso ficticio: la empresa **Distribuciones Atlántico** quiere abandonar su centro de datos y ha inventariado siete aplicaciones.
 
-[Revisa la documentación oficial para más detalles](https://docs.aws.amazon.com/es_es/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html)
+| Aplicación de Distribuciones Atlántico | Situación | Estrategia |
+| --- | --- | --- |
+| Intranet antigua | Nadie la usa desde hace meses | Retire |
+| Control de la planta de envasado | Depende de maquinaria con hardware propio | Retain |
+| Tienda en línea en una máquina virtual | Funciona bien y hay prisa por cerrar el centro de datos | Rehost |
+| Base de datos de la tienda en la cuenta de desarrollo de AWS | Debe pasar a la cuenta de producción, en España | Relocate |
+| Servidor MySQL del ERP | Copias y parches manuales, sin alta disponibilidad | Replatform |
+| CRM desarrollado a medida | Sin mantenimiento; existen productos SaaS equivalentes | Repurchase |
+| Aplicación de pedidos | Monolítica; no soporta los picos de campaña | Refactor |
 
-En migraciones grandes, AWS recomienda usar sobre todo Rehost, Replatform, Relocate y Retire, y modernizar las aplicaciones después de la migración. Refactor, la estrategia más compleja y costosa, se reserva para cuando ninguna otra es aceptable.
+![Las 7R ordenadas por el grado de cambio que introducen](img/ud5-01-7r-panorama.png)
+
+*Las 7R ordenadas de menor a mayor grado de cambio. A la izquierda, lo que no se migra; a la derecha, lo que se transforma más a fondo.*
+
+### 3.1. Retire (retirar)
+
+Se **elimina** la aplicación porque ya no aporta valor. Se apagan sus servidores y no se migra nada, salvo los datos que haya que conservar por obligación legal.
+
+![Retire: la aplicación se apaga y solo se archivan los datos obligatorios](img/ud5-01-7r-retire.png)
+
+- **Cuándo se elige:** la aplicación no aporta valor al negocio, su mantenimiento cuesta más de lo que aporta, usa un sistema operativo sin soporte (un riesgo de seguridad) o no recibe conexiones desde hace tiempo. AWS denomina *aplicaciones zombi* a las que usan de media menos del 5 % de CPU y memoria, y considera un indicio para retirar una aplicación que no haya recibido conexiones en los últimos 90 días.
+- **Ejemplo:** la intranet antigua de Distribuciones Atlántico lleva meses sin uso. Se apaga, y los documentos que deben conservarse por motivos legales se archivan.
+- **Los datos:** se decide qué se borra y qué se conserva. Lo que se conserva se lleva a un almacenamiento de archivo barato, como **S3 Glacier Deep Archive**, con una regla de ciclo de vida que lo elimine al terminar el plazo legal.
+
+Retirar aplicaciones es la forma más rápida de reducir el tamaño y el coste de una migración: lo que se retira no hay que trasladarlo.
+
+### 3.2. Retain (retener)
+
+La aplicación **se queda**, de momento, en el entorno de origen. No es una renuncia definitiva: se puede migrar más adelante.
+
+![Retain: la aplicación se queda en local, con una sincronización opcional hacia la nube](img/ud5-01-7r-retain.png)
+
+- **Cuándo se elige:**
+    - Depende de **hardware específico** sin equivalente en la nube (maquinaria industrial, *mainframes*, sistemas como IBM AS/400).
+    - Hay **requisitos normativos** de residencia de los datos que impiden trasladarla.
+    - Tiene **dependencias** con otras aplicaciones que deben migrarse antes.
+    - Se ha **renovado hace poco** y conviene amortizar la inversión.
+    - El fabricante va a publicar pronto una **versión SaaS**.
+- **Ejemplo:** el control de la planta de envasado está conectado a las máquinas y no puede moverse.
+- **Los datos:** se quedan en local, pero pueden **sincronizarse** periódicamente con la nube, por ejemplo con AWS DataSync hacia S3, para analizarlos. Es el origen de muchas **arquitecturas híbridas**.
+
+### 3.3. Rehost (realojar o *lift and shift*)
+
+La aplicación se traslada **sin ningún cambio**: los mismos servidores, con el mismo sistema operativo, la misma aplicación y los mismos datos, pasan a ser instancias EC2.
+
+![Rehost: la máquina virtual se copia tal cual a una instancia EC2](img/ud5-01-7r-rehost.png)
+
+- **Cuándo se elige:** hay prisa (cierre de un centro de datos, fin de un contrato de alojamiento), hay muchos servidores que trasladar o la aplicación funciona bien y no se quiere arriesgar un cambio.
+- **Ejemplo:** la tienda en línea, que se ejecuta en una máquina virtual con Apache, PHP y MySQL, pasa a una instancia EC2 idéntica.
+- **Los datos:** viajan **dentro de los discos** de los servidores, que se replican de forma continua hacia volúmenes EBS. La aplicación sigue en servicio durante la replicación, y la parada se limita al **corte**.
+- **Herramientas:** **AWS Transform MGN** (antes AWS Application Migration Service) replica los servidores y lanza las instancias equivalentes. Para importar imágenes de máquinas virtuales existe también **VM Import/Export**.
+
+El *rehost* no aprovecha las ventajas de la nube: la base de datos sigue instalada a mano dentro del servidor. Su valor está en que, una vez en AWS, es más fácil optimizar la aplicación después.
+
+### 3.4. Relocate (reubicar)
+
+Se traslada la **plataforma completa** sin cambiar la aplicación ni la forma de operarla. Tiene dos usos:
+
+- Trasladar de una vez **muchos servidores** desde una plataforma de virtualización local a la versión en la nube de **esa misma plataforma**.
+- **Mover recursos que ya están en AWS** a otra VPC, otra región u otra cuenta. Por ejemplo, llevar una instancia de Amazon RDS a la cuenta de producción.
+
+![Relocate: una base de datos RDS se traslada a otra cuenta y otra región mediante instantáneas](img/ud5-01-7r-relocate.png)
+
+- **Cuándo se elige:** cuando lo que cambia es el **lugar** (cuenta, región, VPC o centro de datos) y no la tecnología. Es la estrategia más rápida, porque no altera la arquitectura de la aplicación.
+- **Ejemplo:** la base de datos de la tienda se creó en la cuenta de desarrollo, en Irlanda (`eu-west-1`). Para producción debe estar en otra cuenta y en España (`eu-south-2`), por la residencia de los datos.
+- **Los datos:** viajan mediante **instantáneas compartidas** entre cuentas, **copias de instantáneas** entre regiones o **replicación de S3**. Una instantánea cifrada con la clave predeterminada `aws/rds` no puede compartirse: primero se copia cifrándola con una clave administrada por el cliente, y esa clave también se comparte con la cuenta de destino.
+
+### 3.5. Replatform (redefinir la plataforma o *lift, tinker and shift*)
+
+La aplicación se traslada con **algunas optimizaciones** para aprovechar la nube, sin rediseñarla. Los cambios pueden ser pocos o muchos, según los objetivos.
+
+![Replatform: la aplicación pasa a EC2 y la base de datos a Amazon RDS](img/ud5-01-7r-replatform.png)
+
+- **Cuándo se elige:** se quiere dejar de administrar componentes que AWS ofrece como servicio gestionado, actualizar el sistema operativo, cambiar de Windows a Linux, usar procesadores **Graviton** o pasar de máquinas virtuales a **contenedores**, todo ello sin reescribir el código.
+- **Ejemplo:** el servidor MySQL del ERP pasa a **Amazon RDS for MySQL**. La aplicación solo cambia la dirección de conexión, y a cambio obtiene copias automáticas, parches gestionados y alta disponibilidad Multi-AZ.
+- **Los datos:** se **migran a un servicio gestionado**. Con el mismo motor, se usan el volcado y la restauración, la replicación nativa o AWS DMS (documento 6). En arquitecturas con contenedores, el estado que guardaba el servidor pasa a EFS, S3 o una base de datos gestionada.
+
+Es la estrategia que más se trabaja en este módulo: las unidades de RDS, Aurora y DynamoDB describen precisamente los servicios de destino de un *replatform*.
+
+### 3.6. Repurchase (recomprar o *drop and shop*)
+
+La aplicación se **sustituye** por otro producto, normalmente un servicio **SaaS** o la versión en la nube del mismo fabricante. Ya no hay servidores que mantener: se paga por uso o por usuario.
+
+![Repurchase: el CRM a medida se sustituye por un CRM SaaS](img/ud5-01-7r-repurchase.png)
+
+- **Cuándo se elige:** se quiere pasar de una licencia tradicional a SaaS, actualizar a la versión en la nube del fabricante o abandonar una aplicación a medida que ya existe en el mercado.
+- **Ejemplo:** el CRM desarrollado a medida, que nadie mantiene, se sustituye por un CRM SaaS.
+- **Los datos:** es la estrategia en la que los datos **cambian de forma**. Hay que exportarlos (por ejemplo, a CSV), **adaptarlos al modelo de datos del nuevo producto** (sus campos, códigos y relaciones) e importarlos con las herramientas que ofrece el proveedor. Antes de contratar, hay que comprobar dónde guardará el proveedor los datos y si cumple los requisitos de seguridad y de residencia.
+
+Después de la compra queda trabajo: formar a los usuarios, integrar el producto con el sistema de autenticación de la empresa y asegurar la red entre ambos.
+
+### 3.7. Refactor (rediseñar)
+
+La aplicación se **rediseña** para aprovechar los servicios nativos de la nube: se divide en componentes independientes, se adopta una arquitectura sin servidor o basada en eventos y cada parte usa el almacén de datos que mejor le conviene.
+
+![Refactor: la aplicación monolítica se divide en servicios nativos de AWS](img/ud5-01-7r-refactor.png)
+
+- **Cuándo se elige:** la aplicación no soporta la demanda del negocio, es un **monolito** que retrasa cada cambio, nadie sabe mantenerla o no existe su código fuente. También cuando, por normativa, hay que separar una base de datos: unas tablas se migran y otras se quedan en local.
+- **Ejemplo:** la aplicación de pedidos no soporta los picos de campaña. Se rediseña con Amazon API Gateway y AWS Lambda; los pedidos pasan a DynamoDB, las imágenes del catálogo a S3 y la facturación a Aurora.
+- **Los datos:** se **transforman**. Cambian el esquema, el modelo (por ejemplo, de relacional a clave-valor) y a veces el motor, lo que exige convertir el esquema (DMS Schema Conversion) y procesos de transformación.
+
+Es la estrategia más costosa y arriesgada. Por eso AWS recomienda, en las migraciones grandes, **no rediseñar durante la migración**: es mejor migrar primero con Rehost, Relocate o Replatform y modernizar después, cuando la aplicación ya está en la nube.
+
+### 3.8. Comparativa
+
+| Estrategia | ¿Cambia la aplicación? | Esfuerzo y riesgo | Qué ocurre con los datos | Servicios de esta unidad |
+| --- | --- | --- | --- | --- |
+| **Retire** | Se elimina | Muy bajo | Archivado o borrado controlado | S3 (clases de archivo) |
+| **Retain** | No se migra | Ninguno por ahora | Se quedan en local; sincronización opcional | DataSync |
+| **Rehost** | No | Bajo | Viajan dentro de los discos | Replicación de discos a EBS |
+| **Relocate** | No | Bajo | Instantáneas, copias entre regiones o cuentas, replicación | Instantáneas, replicación de S3 |
+| **Replatform** | Poco | Medio | Se migran a un servicio gestionado | DMS, volcado, replicación nativa |
+| **Repurchase** | Se sustituye | Medio | Exportación, adaptación e importación | S3, Transfer Family, DataSync |
+| **Refactor** | Mucho | Alto | Transformación del esquema y del modelo | DMS y DMS Schema Conversion |
+
+### 3.9. Cómo elegir la estrategia
+
+El diagrama siguiente resume un orden razonable de preguntas. Es orientativo: en un proyecto real también pesan el coste, los plazos, las licencias y la experiencia del equipo.
+
+![Árbol de decisión para elegir la estrategia de migración](img/ud5-01-7r-decision.png)
+
+*Primero se descarta lo que no hay que migrar; después, lo que cambia de producto o de arquitectura; por último, se decide cómo se traslada el resto.*
+
+En las migraciones grandes, AWS recomienda usar sobre todo **Rehost, Replatform, Relocate y Retire**, y reservar **Refactor** para cuando ninguna otra estrategia es aceptable.
 
 AWS organiza además todo proyecto de migración en tres fases:
 
-1. **Evaluación (*assess*):** inventario de datos, volúmenes, dependencias y requisitos legales.
+1. **Evaluación (*assess*):** inventario de aplicaciones y datos, volúmenes, dependencias y requisitos legales. Aquí se asigna una estrategia a cada aplicación.
 2. **Movilización (*mobilize*):** diseño de la arquitectura de destino, pruebas piloto y plan detallado.
 3. **Migración y modernización (*migrate and modernize*):** ejecución del traslado, validación y corte.
+
+[Revisa la documentación oficial para más detalles](https://docs.aws.amazon.com/es_es/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html)
 
 ---
 
@@ -152,7 +267,8 @@ La región de destino condiciona la latencia, el coste y el cumplimiento normati
 ## 8. Ideas clave
 
 - Transferir, sincronizar y migrar son operaciones distintas; todas deben preservar la integridad, la seguridad y la disponibilidad.
-- La estrategia de migración (7R) determina qué se hace con los datos.
+- La estrategia de migración (7R) se decide aplicación por aplicación y determina qué se hace con los datos: archivarlos, dejarlos en local, copiarlos tal cual, trasladarlos a un servicio gestionado, adaptarlos a otro producto o transformarlos.
+- En las migraciones grandes conviene migrar primero (Rehost, Relocate, Replatform, Retire) y modernizar después.
 - La transferencia en línea es la opción preferente; la fuera de línea se reserva para volúmenes muy grandes o redes insuficientes.
 - El tiempo de transferencia se estima con el volumen, el ancho de banda y una eficiencia realista.
 - El coste total incluye la salida de datos, el servicio, las peticiones y el almacenamiento, no solo el precio por GB.
@@ -171,7 +287,13 @@ La región de destino condiciona la latencia, el coste y el cumplimiento normati
 
         **Replatform**: la base de datos pasa a un servicio gestionado (Amazon RDS) con el mismo motor, sin cambiar la aplicación. Si solo se trasladase el servidor tal cual a una instancia EC2, sería **Rehost**.
 
-3. ¿Por qué la entrada de datos a AWS es gratuita, pero no siempre lo es la migración completa?
+3. Clasifica estos casos según las 7R: (a) un servidor de ficheros de una sede que cierra y cuyos documentos deben conservarse cinco años; (b) un programa de nóminas instalado en un servidor propio que se sustituye por un servicio de nóminas en la nube; (c) un bucket S3 que debe pasar de la cuenta de pruebas a la de producción; (d) una aplicación web que se lleva a EC2 sin cambios porque el contrato del centro de datos termina en dos meses.
+
+    ??? success "Solución"
+
+        (a) **Retire**: la aplicación desaparece y los documentos se archivan, por ejemplo en S3 Glacier Deep Archive con una regla de ciclo de vida de cinco años. (b) **Repurchase**: se sustituye por un producto SaaS, y los datos de nóminas hay que exportarlos y adaptarlos a su modelo. (c) **Relocate**: el recurso ya está en AWS y solo cambia de cuenta, por ejemplo con replicación de S3 entre cuentas. (d) **Rehost**: se traslada tal cual porque el plazo no permite cambios; la modernización puede hacerse después.
+
+4. ¿Por qué la entrada de datos a AWS es gratuita, pero no siempre lo es la migración completa?
 
     ??? success "Solución"
 
