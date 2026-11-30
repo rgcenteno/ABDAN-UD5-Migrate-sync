@@ -7,7 +7,7 @@
 
 ## 1. Introducción
 
-Una migración heterogénea traslada datos entre motores distintos y exige resolver tres cuestiones: la conversión del esquema, el traslado de los datos y la demostración de que el resultado es íntegro. En esta práctica se migra la base de datos `ud5`, almacenada en Amazon RDS for MySQL 8.0, a un clúster de Amazon Aurora compatible con PostgreSQL mediante AWS Database Migration Service (DMS).
+Una migración heterogénea traslada datos entre motores distintos y exige resolver tres cuestiones: la conversión del esquema, el traslado de los datos y la demostración de que el resultado es íntegro. En esta práctica se migra la base de datos `ud5`, almacenada en Amazon RDS for MySQL 8.4, a un clúster de Amazon Aurora compatible con PostgreSQL mediante AWS Database Migration Service (DMS).
 
 La conversión del esquema la realiza el propio alumnado con **DMS Schema Conversion**: evalúa el origen, define las **reglas de transformación** que ajustan nombres y tipos de datos, revisa el código convertido y lo aplica en el destino. La migración de los datos combina una **carga completa** con la **captura de datos de cambios** (CDC), de modo que el origen puede seguir admitiendo escrituras hasta el momento de la conmutación. Todo el proceso se realiza en una red privada y debe satisfacer la lista de comprobación de seguridad y operación incluida en el apartado 7.
 
@@ -15,7 +15,7 @@ La conversión del esquema la realiza el propio alumnado con **DMS Schema Conver
 
 Al finalizar la práctica, el alumnado será capaz de:
 
-1. Desplegar una red privada para una migración sin tránsito por Internet.
+1. Desplegar los recursos de la migración en subredes privadas, sin exposición a Internet.
 2. Preparar MySQL y PostgreSQL con usuarios de privilegios mínimos y roles IAM específicos.
 3. Convertir el esquema con DMS Schema Conversion y personalizar la conversión con reglas de transformación.
 4. Configurar y ejecutar una tarea de DMS con carga completa, CDC y validación.
@@ -26,13 +26,13 @@ Al finalizar la práctica, el alumnado será capaz de:
 ## 3. Requisitos previos
 
 - Un usuario de la cuenta de AWS de la empresa con permisos para IAM, VPC, EC2, RDS, DMS, Secrets Manager, S3, CloudTrail, CloudWatch, EventBridge y SNS.
-- Región **us-east-1 (N. Virginia)** en todos los pasos.
-- La VPC `vpc-abdan`, desplegada con la plantilla [`vpc-abdan.yaml`](files/vpc-abdan.yaml), con su grupo de subredes de RDS `abdan-grupo-subredes-rds`.
+- Región **eu-south-2 (España)** en todos los pasos.
+- La infraestructura común de la cuenta, desplegada por el profesorado: la VPC `vpc-abdan`, el grupo de subredes de RDS `abdan-grupo-subredes-rds` y el registro de CloudTrail `abdan-trail`.
 - Una dirección de correo electrónico accesible para confirmar la suscripción de SNS.
 - El archivo `00-ud5.sql` y la carpeta `scripts/` que acompaña a este enunciado.
 
 !!! warning "Versión del origen y costes"
-    DMS Schema Conversion admite como origen MySQL **5.5, 5.6, 5.7 y 8.0**, pero no 8.4. Por eso, el origen se crea con **MySQL 8.0**. Esta versión terminó su soporte estándar en RDS el 31 de julio de 2026, y una instancia nueva se factura con el cargo adicional de **RDS Extended Support** (unos 0,10 USD por vCPU y hora en us-east-1, el primer año). Con `db.t3.small` (2 vCPU) supone unos 0,20 USD por hora, por lo que la instancia debe eliminarse al terminar la práctica.
+    El origen es **RDS for MySQL 8.4**, que DMS admite a partir de la versión 3.5.4 del motor. La lista de orígenes de DMS Schema Conversion solo nombra MySQL hasta la 8.0, aunque indica que admite todas las versiones de Amazon RDS que figuran como origen de DMS. Si la conversión no reconociese la versión, el profesorado indicará cómo continuar.
 
     Todos los recursos de la práctica tienen coste. Siga el apartado 9 para eliminarlos al finalizar.
 
@@ -90,9 +90,9 @@ La conversión automática debe ajustarse con estas **reglas de transformación*
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | Cifrado en tránsito       | TLS con validación del certificado (`verify-full`) en ambos endpoints de DMS.                                                                |
 | Cifrado en reposo         | SSE-S3 y SSE-KMS son modalidades propias de Amazon S3. El destino Aurora usa cifrado de almacenamiento con KMS; el bucket usa SSE-KMS.       |
-| Bucket protegido          | El bucket del proyecto y el de CloudTrail rechazan peticiones sin TLS y bloquean el acceso público.                                          |
+| Bucket protegido          | El bucket del proyecto rechaza peticiones sin TLS y bloquea el acceso público.                                                               |
 | Mínimo privilegio         | Se aplica a usuarios de base de datos, grupos de seguridad y roles IAM específicos para DMS, DMS Schema Conversion y la instancia de administración. |
-| Sin exposición a Internet | Las bases de datos, DMS y la instancia de administración están en las subredes privadas de `vpc-abdan`, sin IP pública ni acceso público. Solo salen hacia las API de AWS a través del NAT Gateway; en producción se añadirían endpoints de VPC. |
+| Sin exposición a Internet | Las bases de datos, DMS y la instancia de administración están en las subredes privadas de `vpc-abdan`, sin IP pública ni acceso público. El tráfico hacia Amazon S3 usa el endpoint de puerta de enlace de la VPC y no sale por el NAT Gateway; el resto de API de AWS se alcanza a través del NAT. |
 
 ---
 
@@ -139,7 +139,7 @@ Políticas insertadas (**Add permissions > Create inline policy > JSON**). En `l
         {
           "Effect": "Allow",
           "Action": ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"],
-          "Resource": "arn:aws:secretsmanager:us-east-1:<id-cuenta>:secret:$username-abdan-sc-origen*"
+          "Resource": "arn:aws:secretsmanager:eu-south-2:<id-cuenta>:secret:$username-abdan-sc-origen*"
         }
       ]
     }
@@ -187,7 +187,11 @@ Políticas insertadas (**Add permissions > Create inline policy > JSON**). En `l
 
 ### Paso 2. Comprobar la red de la práctica
 
-La práctica se realiza en `vpc-abdan` (`10.0.0.0/16`), creada con la plantilla [`vpc-abdan.yaml`](files/vpc-abdan.yaml). Si no existe en la cuenta, consulte con el profesorado antes de desplegarla: el grupo de subredes `abdan-grupo-subredes-rds` tiene un nombre fijo y solo puede existir una vez por región.
+La práctica se realiza en `vpc-abdan` (`10.0.0.0/16`), que el profesorado mantiene desplegada en la cuenta. Es común a todo el grupo: no modifique sus subredes, tablas de rutas ni endpoints.
+
+![Red vpc-abdan en eu-south-2](img/ud5-vpc-abdan.png)
+
+**Figura 2.** Red `vpc-abdan`: una subred pública con el NAT Gateway, tres subredes privadas en tres zonas de disponibilidad, el grupo de subredes de RDS y el endpoint de puerta de enlace de S3.
 
 En **VPC > Your VPCs**, seleccione `vpc-abdan` y compruebe en **Resource map** que contiene:
 
@@ -195,7 +199,10 @@ En **VPC > Your VPCs**, seleccione `vpc-abdan` y compruebe en **Resource map** q
 | -------------------------- | ---------------------------------------------------------- |
 | Subred pública             | `PublicSubnet` (`10.0.1.0/24`), con el NAT Gateway         |
 | Subredes privadas          | `PrivateSubnet`, `PrivateSubnet2` y `PrivateSubnet3` (`10.0.2.0/24` a `10.0.4.0/24`), en tres zonas de disponibilidad |
-| Tabla de rutas privada     | `vpc-abdan-private-rt`, con `0.0.0.0/0` hacia el NAT Gateway |
+| Tabla de rutas privada     | `vpc-abdan-private-rt`, con `0.0.0.0/0` hacia el NAT Gateway y la lista de prefijos de S3 (`pl-…`) hacia el endpoint `vpce-…` |
+| Endpoint de VPC            | Endpoint de puerta de enlace `com.amazonaws.eu-south-2.s3` (**VPC > Endpoints**), asociado a la tabla de rutas privada |
+
+El endpoint de S3 hace que el tráfico de las subredes privadas hacia S3 en eu-south-2 no pase por el NAT Gateway. Su finalidad y sus consecuencias se explican en el apartado [Conectividad privada](07-seguridad-monitorizacion-auditoria.md#5-conectividad-privada).
 
 ### Paso 3. Crear los grupos de seguridad
 
@@ -252,29 +259,17 @@ En **RDS > Subnet groups**, abra `abdan-grupo-subredes-rds` y compruebe que pert
 }
 ```
 
-3. Descargue en su equipo el paquete de certificados de la región: `https://truststore.pki.rds.amazonaws.com/us-east-1/us-east-1-bundle.pem`.
-4. Suba al bucket `00-ud5.sql` y `us-east-1-bundle.pem` bajo el prefijo `entrada/`, y el contenido de `scripts/` bajo el prefijo `scripts/`. El prefijo `sc/` lo utilizará DMS Schema Conversion, que exige el control de versiones activado.
+3. Descargue en su equipo el paquete de certificados de la región: `https://truststore.pki.rds.amazonaws.com/eu-south-2/eu-south-2-bundle.pem`.
+4. Suba al bucket `00-ud5.sql` y `eu-south-2-bundle.pem` bajo el prefijo `entrada/`, y el contenido de `scripts/` bajo el prefijo `scripts/`. El prefijo `sc/` lo utilizará DMS Schema Conversion, que exige el control de versiones activado.
 
-### Paso 6. Activar CloudTrail
+### Paso 6. Comprobar el registro de CloudTrail
 
-1. Abra **CloudTrail > Trails > Create trail** y configure:
+La cuenta tiene un registro de CloudTrail común, `abdan-trail`, que guarda los eventos de administración y los eventos de datos de S3 de todo el grupo. No cree un registro propio: una cuenta admite como máximo cinco por región.
 
-| Parámetro                   | Valor                                                      |
-| --------------------------- | ---------------------------------------------------------- |
-| Trail name                  | `$username-abdan-trail`                                                |
-| Storage location            | Create new S3 bucket                                       |
-| Log file SSE-KMS encryption | Desactivado (el bucket conserva su cifrado predeterminado) |
-| Log file validation         | Enabled                                                    |
-| *CloudWatch Logs*           | Desactivado                                                |
-| *Log events*                | Management events y Data events                            |
-| *API activity*              | Read y Write                                               |
-| Registro recursivo          | Deshabilitado                                              |
-| Entrega de notificación SNS | Deshabilitado                                              |
+1. Abra **CloudTrail > Trails** y compruebe que `abdan-trail` está activo (**Logging: On**) y registra **Data events** de S3.
+2. Anote el bucket en el que guarda los registros; lo utilizará en el paso 31.
 
-> Una cuenta admite como máximo 5 registros de seguimiento por región. Si al crear el suyo aparece un error de límite, avise al profesorado y elimine su registro en cuanto termine el paso 31.
-
-2. En **Data events**, seleccione **S3**, use una plantilla personalizada y limite el registro a `resources.ARN` que empiece por `arn:aws:s3:::$username-abdan-migracion-<id-cuenta>/`.
-3. Cree el registro. A continuación, en el bucket que ha creado CloudTrail, compruebe que **Block all public access** está activado y **añada** la instrucción `DenegarTransporteSinTLS` a la política existente, sin eliminar las instrucciones de CloudTrail.
+Como todos sus recursos empiezan por `$username-abdan`, podrá distinguir sus eventos de los del resto del grupo por el nombre del recurso.
 
 ### Paso 7. Crear la notificación de errores
 
@@ -313,7 +308,7 @@ En **RDS > Subnet groups**, abra `abdan-grupo-subredes-rds` y compruebe que pert
 ### Paso 8. Crear el grupo de parámetros de MySQL
 
 1. El grupo de subredes es el común `abdan-grupo-subredes-rds` (paso 4).
-2. En **RDS > Parameter groups**, cree `$username-abdan-mysql80-params`, con motor MySQL Community y familia `mysql8.0`.
+2. En **RDS > Parameter groups**, cree `$username-abdan-mysql84-params`, con motor MySQL Community y familia `mysql8.4`.
 3. Edite el grupo y establezca:
 
 | Parámetro                  | Valor  | Finalidad                     |
@@ -328,7 +323,7 @@ En **RDS > Databases > Create database**, elija **Full configuration** y **MySQL
 
 | Parámetro              | Valor                                          |
 | ---------------------- | ---------------------------------------------- |
-| Engine version         | MySQL 8.0 (última versión ofrecida, con RDS Extended Support) |
+| Engine version         | MySQL 8.4 (última versión secundaria ofrecida) |
 | Template               | Dev/Test                                       |
 | Deployment             | Single-AZ, una instancia                       |
 | DB instance identifier | `$username-abdan-mysql`                                    |
@@ -340,7 +335,7 @@ En **RDS > Databases > Create database**, elija **Full configuration** y **MySQL
 | Public access          | No                                             |
 | VPC security group     | `$username-abdan-mysql-sg` (retire `default`)              |
 | Initial database name  | `ud5`                                          |
-| DB parameter group     | `$username-abdan-mysql80-params`                           |
+| DB parameter group     | `$username-abdan-mysql84-params`                           |
 | Automated backups      | Activados, retención de 1 día                  |
 | Encryption             | Activado, clave `aws/rds`                      |
 | Enhanced Monitoring    | Desactivado                                    |
@@ -384,12 +379,12 @@ Anote el **writer endpoint** del clúster y el endpoint de `$username-abdan-mysq
 sudo -iu ec2-user
 
 cat >> ~/.bashrc <<'FIN'
-export AWS_DEFAULT_REGION=us-east-1
+export AWS_DEFAULT_REGION=eu-south-2
 export username=<su-username>
 export BUCKET=$username-abdan-migracion-<id-cuenta>
 export MYSQL_HOST=<endpoint-de-la-instancia-mysql>
 export AURORA_HOST=<writer-endpoint-del-cluster-aurora>
-export CA=$HOME/ud5/us-east-1-bundle.pem
+export CA=$HOME/ud5/eu-south-2-bundle.pem
 alias my='mysql -h $MYSQL_HOST -u admin -p --ssl-ca=$CA --ssl-verify-server-cert --default-character-set=utf8mb4'
 alias pg='psql "host=$AURORA_HOST port=5432 dbname=ud5 user=adminud5 sslmode=verify-full sslrootcert=$CA"'
 FIN
@@ -402,7 +397,7 @@ aws s3 cp s3://$BUCKET/entrada/ . --recursive
 aws s3 cp s3://$BUCKET/scripts/ . --recursive
 ```
 
-> Si `postgresql17` no está disponible, consulte `dnf list 'postgresql1*'` e instale la versión más reciente. La instancia no tiene IP pública: los repositorios y Session Manager se alcanzan a través del NAT Gateway de `vpc-abdan`.
+> Si `postgresql17` no está disponible, consulte `dnf list 'postgresql1*'` e instale la versión más reciente. La instancia no tiene IP pública: Session Manager y los repositorios se alcanzan a través del NAT Gateway, y el bucket, a través del endpoint de S3.
 
 !!! tip
 
@@ -416,7 +411,7 @@ aws s3 cp s3://$BUCKET/scripts/ . --recursive
 
 ```bash
 getent hosts $MYSQL_HOST $AURORA_HOST
-aws s3 ls s3://$BUCKET --endpoint-url http://s3.us-east-1.amazonaws.com
+aws s3 ls s3://$BUCKET --endpoint-url http://s3.eu-south-2.amazonaws.com
 ```
 
 El primer comando debe devolver direcciones `10.0.x.x`, y el segundo, `AccessDenied`.
@@ -504,7 +499,7 @@ El resultado debe mostrar las 9 tablas y los recuentos del apartado 4.
 ### Paso 15. Crear el grupo de subredes de DMS e importar el certificado
 
 1. En **DMS > Subnet groups**, cree `$username-abdan-dms-subredes` en `vpc-abdan` con las tres subredes privadas. DMS no puede usar el grupo de subredes de RDS: necesita uno propio, que compartirán DMS Schema Conversion y la instancia de replicación.
-2. En **DMS > Certificates > Import certificate**, importe `us-east-1-bundle.pem` con el identificador `$username-abdan-rds-ca`.
+2. En **DMS > Certificates > Import certificate**, importe `eu-south-2-bundle.pem` con el identificador `$username-abdan-rds-ca`.
 
 ### Paso 16. Guardar las credenciales en Secrets Manager
 
@@ -851,8 +846,8 @@ Deben aparecer 6 claves ajenas, `id_log` debe valer 5 y el `UPDATE` debe fallar 
 aws s3 cp evidencias/ s3://$BUCKET/evidencias/ --recursive
 ```
 
-2. En **CloudTrail > Event history**, filtre por **Event source = `dms.amazonaws.com`** y localice `CreateMigrationProject`, `StartMetadataModelConversion`, `CreateReplicationTask`, `StartReplicationTask` y `StopReplicationTask`.
-3. Pasados unos minutos, abra un archivo reciente del bucket de CloudTrail y localice un evento de datos `PutObject` o `GetObject` sobre `$username-abdan-migracion-<id-cuenta>`.
+2. En **CloudTrail > Event history**, filtre por **Event source = `dms.amazonaws.com`** y localice, entre los eventos cuyo **Resource name** empieza por `$username-abdan`, `CreateMigrationProject`, `StartMetadataModelConversion`, `CreateReplicationTask`, `StartReplicationTask` y `StopReplicationTask`. Si hay muchos eventos del grupo, use **Download events** y filtre el fichero por `$username-abdan`.
+3. Pasados unos minutos, abra un archivo reciente del bucket de `abdan-trail` y localice un evento de datos `PutObject` o `GetObject` sobre `$username-abdan-migracion-<id-cuenta>`.
 
 ### Paso 32. Retirar los accesos de migración
 
@@ -877,10 +872,10 @@ Marque cada control únicamente cuando disponga de la evidencia indicada.
 | El destino cifra los datos en reposo (SSE-S3 o SSE-KMS).                                     | Aurora con **Encryption: Enabled** y bucket con SSE-KMS                        | 5, 10         | ☐          |
 | El *bucket* deniega las peticiones sin TLS y bloquea el acceso público.                      | Política, bloqueo de acceso público y `AccessDenied` por HTTP                  | 5, 6, 11      | ☐          |
 | Los roles y usuarios tienen solo los permisos necesarios.                                    | Roles IAM, privilegios de `dms_user`, `sc_user` y `dms_target`, y su retirada  | 1, 12, 21, 32 | ☐          |
-| Los recursos no están expuestos a Internet (subredes privadas, sin IP ni acceso público).    | Subredes privadas, **Public access: No** y direcciones `10.0.x.x`              | 2, 9, 10, 11  | ☐          |
+| Los recursos no están expuestos a Internet y el tráfico a S3 no sale por el NAT.             | **Public access: No**, direcciones `10.0.x.x` y ruta `pl-…` hacia el endpoint de S3 | 2, 9, 10, 11 | ☐          |
 | Las métricas y registros de cada transferencia se envían a CloudWatch.                       | Grupo de registros, panel y alarma                                             | 27            | ☐          |
 | Existe una notificación ante errores (EventBridge y SNS).                                    | Regla, suscripción confirmada y correo de la tarea fallida                     | 7, 24         | ☐          |
-| CloudTrail registra la actividad sobre los recursos implicados.                              | Registro activo, eventos de DMS y evento de datos de S3                        | 6, 31         | ☐          |
+| CloudTrail registra la actividad sobre los recursos implicados.                              | Eventos de DMS y evento de datos de S3 de sus recursos en `abdan-trail`        | 6, 31         | ☐          |
 | La integridad final se ha verificado con recuentos y sumas de comprobación.                  | Tablas en **Validated**, cero fallos y `diff` sin diferencias                  | 26, 29, 30    | ☐          |
 
 ## 8. Resolución de problemas
@@ -893,7 +888,7 @@ Marque cada control únicamente cuando disponga de la evidencia indicada.
 | `dnf` agota el tiempo de espera                  | Sin ruta al NAT Gateway                       | Compruebe que la subred usa la tabla `vpc-abdan-private-rt`.                                                      |
 | Falla la prueba de conexión por tiempo de espera | Grupo de seguridad                            | Compruebe las entradas desde `$username-abdan-dms-sg`.                                                                        |
 | Error de certificado                             | Certificado o nombre de servidor incorrecto   | Use `$username-abdan-rds-ca` y el endpoint exacto de la consola.                                                           |
-| Error de autenticación de MySQL                  | Complemento de autenticación                  | Ejecute `ALTER USER 'dms_user'@'10.0.%' IDENTIFIED WITH mysql_native_password BY '<clave>';` y repita la prueba. |
+| Error de autenticación de MySQL                  | Complemento de autenticación                  | En MySQL 8.4, `mysql_native_password` está desactivado por defecto. Ponga el parámetro `mysql_native_password` a `ON` en `$username-abdan-mysql84-params`, reinicie la instancia, ejecute `ALTER USER 'dms_user'@'10.0.%' IDENTIFIED WITH mysql_native_password BY '<clave>';` y repita la prueba. |
 | Tabla en **Table error**                         | Tabla no creada o columna distinta            | Revise el registro de la tarea, la regla de minúsculas de la tarea y el esquema aplicado en el paso 21.           |
 | Tabla en error por clave ajena                   | No se ejecutó `02-destino-preparar-carga.sql` | Detenga la tarea, ejecute el script y use **Restart** en la tarea.                                                |
 | Falla CDC por el registro binario                | Parámetros no aplicados o copias desactivadas | Revise el paso 8, reinicie `$username-abdan-mysql` y compruebe la retención.                                                  |
@@ -906,9 +901,9 @@ Elimine los recursos en este orden para evitar dependencias y consumo de crédit
 1. Tarea `$username-abdan-migracion`, endpoints de DMS y `$username-abdan-dms-ri`.
 2. Proyecto `$username-abdan-sc-proyecto`, proveedores de datos, perfil `$username-abdan-sc-perfil`, `$username-abdan-dms-subredes` y el certificado importado.
 3. Instancia y clúster `$username-abdan-aurora`, e instancia `$username-abdan-mysql`, sin instantánea final.
-4. Grupo de parámetros `$username-abdan-mysql80-params`.
+4. Grupo de parámetros `$username-abdan-mysql84-params`.
 5. Instancia `$username-abdan-admin`.
-6. Registro `$username-abdan-trail`, alarma, panel, regla de EventBridge y tema de SNS.
+6. Alarma, panel, regla de EventBridge y tema de SNS.
 7. Buckets, tras vaciarlos incluyendo sus versiones.
 8. Grupos de seguridad. No elimine `vpc-abdan` ni `abdan-grupo-subredes-rds`, que son comunes.
 9. Roles `$username-abdan-sc-origen-role`, `$username-abdan-sc-destino-role`, `$username-abdan-sc-s3-role` y `$username-abdan-admin-role`. Conserve `dms-vpc-role` y `dms-cloudwatch-logs-role` si la cuenta tiene otros recursos de DMS.
@@ -926,7 +921,7 @@ Entregue una memoria en PDF con:
    - El secreto de destino usa el usuario maestro `adminud5`. ¿Por qué lo exige DMS Schema Conversion y qué medidas compensan ese privilegio elevado?
    - ¿Qué limitación tiene una suma basada en 32 bits de MD5 y qué alternativa propondría para un entorno auditado?
    - ¿Qué cambiaría en la arquitectura si el origen estuviera en un centro de datos local?
-   - El tráfico hacia S3 y las API de AWS sale por el NAT Gateway. ¿Qué endpoints de VPC añadiría para que no saliese de la red de AWS por direcciones públicas y cómo cambiaría el coste?
+   - El tráfico hacia S3 usa el endpoint de puerta de enlace, pero Systems Manager, DMS y Secrets Manager se alcanzan por el NAT Gateway. ¿Qué endpoints de interfaz añadiría para evitarlo y cómo cambiaría el coste?
 
 ## Referencias
 

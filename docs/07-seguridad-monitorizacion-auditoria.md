@@ -119,11 +119,56 @@ El principio de **mínimo privilegio** implica que cada servicio y cada usuario 
 | -------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | **VPN de sitio a sitio**                     | Túnel IPsec cifrado a través de Internet entre la red local y la VPC.                         | Conexión del centro de datos con AWS.                                                           |
 | **AWS Direct Connect**                       | Conexión física dedicada entre la red local y AWS, con ancho de banda y latencia predecibles. | Migraciones grandes y flujos híbridos permanentes.                                              |
-| ***Endpoint* de puerta de enlace para S3**   | Permite que los recursos de la VPC accedan a S3 sin salir a Internet. Sin coste adicional.    | Acceso privado de instancias EC2 a S3.                                                          |
+| ***Endpoint* de puerta de enlace para S3**   | Permite que los recursos de la VPC accedan a S3 sin salir a Internet. Sin coste adicional.    | Acceso a S3 desde las subredes privadas de `vpc-abdan` en la práctica (apartado 5.1).           |
 | ***Endpoint* de interfaz (AWS PrivateLink)** | Interfaz de red con IP privada en una subred, que da acceso privado a la API de un servicio.  | DataSync con *endpoint* de VPC.                                                                 |
 | **Grupos de seguridad**                      | Cortafuegos con estado aplicado a las interfaces de red.                                      | Restringir el tráfico al destino de montaje de EFS o a las IP de cada socio en Transfer Family. |
 
 La combinación de **VPN o Direct Connect** con un ***endpoint* de interfaz** garantiza que los datos viajan desde el origen hasta el servicio sin pasar por Internet.
+
+### 5.1. El *endpoint* de puerta de enlace para S3
+
+Una instancia en una subred privada no tiene IP pública. Para llegar a Amazon S3 necesita una salida: sin *endpoint*, su tráfico sale por el **NAT Gateway** hacia las direcciones públicas de S3. Un ***endpoint* de puerta de enlace** (*gateway endpoint*) añade a la tabla de rutas de la subred una ruta cuyo destino es la **lista de prefijos** de S3 de la región (`pl-…`) y cuyo siguiente salto es el *endpoint* (`vpce-…`). Las aplicaciones no cambian: siguen usando el mismo nombre DNS de S3, pero los paquetes ya no pasan por el NAT.
+
+Es la situación de la práctica: `vpc-abdan` tiene un *endpoint* de S3 asociado a su tabla de rutas privada.
+
+**Para qué se hace:**
+
+- **Seguridad:** el tráfico hacia S3 no sale de la red de AWS por direcciones públicas y deja de depender del NAT Gateway.
+- **Control:** S3 recibe las peticiones con la **IP privada** de la instancia y el identificador del *endpoint*. La política del *bucket* puede exigir que el acceso llegue por un *endpoint* concreto (condición `aws:SourceVpce`) o desde una VPC (`aws:SourceVpc`).
+- **Coste:** el *endpoint* de puerta de enlace no tiene cargo, y el tráfico que va por él ya no paga el procesamiento por GB del NAT Gateway. En una migración de muchos GB hacia S3, el ahorro es apreciable.
+
+**Consecuencias que hay que tener en cuenta:**
+
+| Consecuencia | Detalle |
+| --- | --- |
+| Solo sirve en su región | Un *endpoint* de eu-south-2 solo encamina el tráfico hacia *buckets* de eu-south-2. El acceso a *buckets* de otras regiones sigue saliendo por el NAT. |
+| Solo para la VPC | No lo pueden usar redes conectadas por VPN, Direct Connect, *transit gateway* o *peering*: el centro de datos de la empresa no llega a S3 a través de él. Para eso hace falta un *endpoint* de interfaz. |
+| Afecta a toda la subred | La ruta se aplica a todas las subredes asociadas a la tabla de rutas. Al crearlo, se cortan las conexiones TCP abiertas con S3, por lo que conviene hacerlo sin tareas en curso. |
+| Política del *endpoint* | Por defecto permite el acceso completo. Si se restringe a ciertos *buckets*, se bloquea cualquier otro, incluidos los que usan servicios de AWS o los repositorios de paquetes. |
+| Política `aws:SourceVpce` | Si el *bucket* exige el *endpoint*, deja de ser accesible desde la consola web y desde cualquier equipo fuera de la VPC, incluido el del administrador. |
+| `aws:SourceIp` | Deja de funcionar para las peticiones que llegan por el *endpoint*, porque S3 ve direcciones privadas; hay que usar `aws:VpcSourceIp`. |
+| Resto de servicios | Solo cubre S3 (y DynamoDB con su propio *endpoint*). Systems Manager, DMS o Secrets Manager siguen saliendo por el NAT, salvo que se creen *endpoints* de interfaz, que sí tienen coste por hora y por GB. |
+
+=== "Consola AWS"
+
+    1. **VPC → Puntos de conexión → Crear punto de conexión** (*Create endpoint*).
+    2. **Categoría de servicio**: **Servicios de AWS**. Buscar `com.amazonaws.eu-south-2.s3` y elegir el de **Tipo** **Gateway**.
+    3. **VPC**: `vpc-abdan`. **Tablas de enrutamiento**: la tabla privada `vpc-abdan-private-rt`.
+    4. **Política**: **Acceso completo**. Pulsar **Crear punto de conexión**.
+    5. En la tabla de rutas privada aparece la ruta `pl-…` → `vpce-…`.
+
+=== "AWS CLI"
+
+    ```bash
+    aws ec2 create-vpc-endpoint --region eu-south-2 \
+        --vpc-id <id-vpc-abdan> --vpc-endpoint-type Gateway \
+        --service-name com.amazonaws.eu-south-2.s3 \
+        --route-table-ids <id-tabla-privada>
+
+    # Comprobar la ruta hacia la lista de prefijos de S3
+    aws ec2 describe-route-tables --route-table-ids <id-tabla-privada> \
+        --query "RouteTables[0].Routes[?DestinationPrefixListId]"
+    ```
 
 ---
 
@@ -231,6 +276,12 @@ Estos registros constituyen la **evidencia** de que la transferencia se ha reali
 
         El mismo patrón cambiando el estado: `"detail": { "State": ["SUCCESS"] }` en lugar de `["ERROR"]`.
 
+4. Para proteger un *bucket*, se añade una política que deniega todo acceso que no llegue por el *endpoint* de puerta de enlace de la VPC. Al día siguiente, el administrador no puede ver los objetos desde la consola y el centro de datos no puede subir ficheros por la VPN. ¿Por qué ocurre?
+
+    ??? success "Solución"
+
+        La condición `aws:SourceVpce` solo se cumple con peticiones que entran por ese *endpoint*, es decir, desde recursos de la VPC asociados a la tabla de rutas. La consola web y el equipo del administrador acceden por Internet, y un *endpoint* de puerta de enlace no puede usarse desde redes conectadas por VPN o Direct Connect. Habría que permitir también esos orígenes o usar un *endpoint* de interfaz para el centro de datos.
+
 ---
 
 ## Referencias
@@ -238,4 +289,5 @@ Estos registros constituyen la **evidencia** de que la transferencia se ha reali
 - AWS. *Protecting data with encryption* (Amazon S3 User Guide). <https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingEncryption.html>
 - AWS. *What is AWS DataSync?* <https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html>
 - AWS. *What is AWS Transfer Family?* <https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html>
+- AWS. *Gateway endpoints for Amazon S3*. <https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html>
 - AWS. *What is AWS CloudTrail?* <https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html>

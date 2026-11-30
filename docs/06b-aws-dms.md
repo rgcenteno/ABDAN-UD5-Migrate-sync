@@ -68,21 +68,21 @@ Para capturar cambios, DMS lee el **registro binario** de MySQL. En RDS for MySQ
 
 === "Consola AWS"
 
-    1. **Aurora and RDS → Grupos de parámetros → Crear grupo de parámetros**. **Familia de grupos de parámetros**: `mysql8.0`; **Tipo**: **DB Parameter Group**; nombre `$username-abdan-mysql80-params`.
+    1. **Aurora and RDS → Grupos de parámetros → Crear grupo de parámetros**. **Familia de grupos de parámetros**: `mysql8.4`; **Tipo**: **DB Parameter Group**; nombre `$username-abdan-mysql84-params`.
     2. Abrir el grupo → **Editar** y establecer `binlog_format = ROW` y `binlog_row_image = full`. **Guardar cambios**.
-    3. **Bases de datos** → seleccionar la instancia → **Modificar**. En **Configuración adicional**, elegir el grupo `$username-abdan-mysql80-params` y comprobar que el **periodo de retención de copia de seguridad** es de al menos 1 día. Aplicar **inmediatamente**.
+    3. **Bases de datos** → seleccionar la instancia → **Modificar**. En **Configuración adicional**, elegir el grupo `$username-abdan-mysql84-params` y comprobar que el **periodo de retención de copia de seguridad** es de al menos 1 día. Aplicar **inmediatamente**.
     4. **Acciones → Reiniciar** para que el grupo de parámetros quede en estado *in-sync*.
 
 === "AWS CLI"
 
     ```bash
-    aws rds create-db-parameter-group --db-parameter-group-name $username-abdan-mysql80-params \
-        --db-parameter-group-family mysql8.0 --description "Origen DMS con CDC"
-    aws rds modify-db-parameter-group --db-parameter-group-name $username-abdan-mysql80-params \
+    aws rds create-db-parameter-group --db-parameter-group-name $username-abdan-mysql84-params \
+        --db-parameter-group-family mysql8.4 --description "Origen DMS con CDC"
+    aws rds modify-db-parameter-group --db-parameter-group-name $username-abdan-mysql84-params \
         --parameters "ParameterName=binlog_format,ParameterValue=ROW,ApplyMethod=immediate" \
                      "ParameterName=binlog_row_image,ParameterValue=full,ApplyMethod=immediate"
     aws rds modify-db-instance --db-instance-identifier $username-abdan-mysql \
-        --db-parameter-group-name $username-abdan-mysql80-params --backup-retention-period 1 \
+        --db-parameter-group-name $username-abdan-mysql84-params --backup-retention-period 1 \
         --apply-immediately
     aws rds reboot-db-instance --db-instance-identifier $username-abdan-mysql
     ```
@@ -123,7 +123,7 @@ En una migración heterogénea, antes de mover los datos hay que **convertir el 
 | ***Bucket* S3 y rol** | El *bucket*, con **control de versiones**, guarda los informes de evaluación y los *scripts* exportados. |
 | **Proyecto de migración** | Reúne el perfil de instancia, los dos proveedores de datos con sus secretos y las **reglas de transformación**. |
 
-Requisitos de las bases de datos: en un origen MySQL, el usuario necesita `SELECT` y `SHOW VIEW` sobre `*.*`; en un destino Aurora o RDS for PostgreSQL, un usuario con el rol `rds_superuser` (el usuario maestro lo tiene). Como origen MySQL se admiten las versiones **5.5, 5.6, 5.7 y 8.0**.
+Requisitos de las bases de datos: en un origen MySQL, el usuario necesita `SELECT` y `SHOW VIEW` sobre `*.*`; en un destino Aurora o RDS for PostgreSQL, un usuario con el rol `rds_superuser` (el usuario maestro lo tiene). La lista de orígenes de Schema Conversion nombra MySQL **5.5, 5.6, 5.7 y 8.0**, e indica además que admite todas las versiones de Amazon RDS que DMS acepta como origen, entre ellas RDS for MySQL 8.4.
 
 ### 6.2. Proceso
 
@@ -342,7 +342,7 @@ Los **eventos de DMS** llegan a Amazon EventBridge y permiten avisar de los fall
 | DMS Schema Conversion | Gratuito; solo se paga el almacenamiento en S3. |
 | Transferencia de datos | Gratuita la entrada a DMS y entre DMS y RDS o EC2 en la misma zona de disponibilidad; tarifa normal entre zonas, regiones o hacia fuera de AWS. |
 
-El mayor error de coste es **olvidar la instancia de replicación encendida**. También cuenta la versión del origen: una instancia de RDS fuera del soporte estándar (MySQL 8.0 desde el 31 de julio de 2026) añade el cargo de **RDS Extended Support** por vCPU y hora. Los precios por región se consultan en la página de precios de DMS y en la AWS Pricing Calculator.
+El mayor error de coste es **olvidar la instancia de replicación encendida**. También cuenta la versión del origen: una instancia de RDS en una versión fuera del soporte estándar (como MySQL 8.0 desde el 31 de julio de 2026) añade el cargo de **RDS Extended Support** por vCPU y hora. Los precios por región se consultan en la página de precios de DMS y en la AWS Pricing Calculator.
 
 ---
 
