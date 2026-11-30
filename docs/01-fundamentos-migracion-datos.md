@@ -160,8 +160,22 @@ La región de destino condiciona la latencia, el coste y el cumplimiento normati
 ## 9. Preguntas de autoevaluación
 
 1. Una empresa quiere trasladar 40 TB por una línea de 500 Mbps. Estima el tiempo de transferencia con una eficiencia del 80 %. ¿Recomendarías una transferencia en línea?
+
+    ??? success "Solución"
+
+        $T = \frac{40 \times 8 \times 10^{12}}{500 \times 10^{6} \times 0{,}8} = 8 \times 10^{5}\ \text{s} \approx 9{,}3\ \text{días}$. Supera el umbral orientativo de una semana y ocuparía la línea durante todo ese tiempo, por lo que habría que valorar alternativas: ampliar temporalmente el ancho de banda, transferir primero solo los datos activos o una carga física inicial (por ejemplo, con AWS Data Transfer Terminal) seguida de una sincronización incremental en línea.
+
 2. ¿Qué estrategia de las 7R aplicarías a un servidor MySQL que se quiere trasladar a Amazon RDS sin modificar la aplicación?
+
+    ??? success "Solución"
+
+        **Replatform**: la base de datos pasa a un servicio gestionado (Amazon RDS) con el mismo motor, sin cambiar la aplicación. Si solo se trasladase el servidor tal cual a una instancia EC2, sería **Rehost**.
+
 3. ¿Por qué la entrada de datos a AWS es gratuita, pero no siempre lo es la migración completa?
+
+    ??? success "Solución"
+
+        Porque la entrada es solo uno de los componentes. Una migración completa paga también el servicio de transferencia (DataSync, Transfer Family, DMS), las peticiones sobre el destino, el almacenamiento de los datos migrados, el tráfico entre zonas o regiones y, en su caso, la salida de datos y los costes fijos por tiempo, como un servidor de Transfer Family.
 
 ---
 

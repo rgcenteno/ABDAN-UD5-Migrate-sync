@@ -45,6 +45,8 @@ La arquitectura aplica **defensa en profundidad**, con controles en cuatro capas
 
 Para **impedir cualquier acceso sin cifrar** a un *bucket*, se añade una política que deniega las peticiones que no usan TLS:
 
+La política es la misma con cualquier herramienta:
+
 ```json
 {
   "Version": "2012-10-17",
@@ -54,13 +56,26 @@ Para **impedir cualquier acceso sin cifrar** a un *bucket*, se añade una polít
     "Principal": "*",
     "Action": "s3:*",
     "Resource": [
-      "arn:aws:s3:::ud5-destino-<iniciales>",
-      "arn:aws:s3:::ud5-destino-<iniciales>/*"
+      "arn:aws:s3:::$username-abdan-destino",
+      "arn:aws:s3:::$username-abdan-destino/*"
     ],
     "Condition": { "Bool": { "aws:SecureTransport": "false" } }
   }]
 }
 ```
+
+=== "Consola AWS"
+
+    1. Abrir el *bucket* → pestaña **Permisos** (*Permissions*).
+    2. En **Política de bucket**, pulsar **Editar**, pegar la política y **Guardar cambios**.
+
+=== "AWS CLI"
+
+    ```bash
+    # La política anterior guardada en politica-tls.json
+    aws s3api put-bucket-policy --bucket $username-abdan-destino \
+        --policy file://politica-tls.json
+    ```
 
 ### 3.2. En reposo
 
@@ -68,11 +83,20 @@ Para **impedir cualquier acceso sin cifrar** a un *bucket*, se añade una polít
 - Cuando se requiere control sobre las claves, rotación propia o auditoría de su uso, se utiliza **SSE-KMS** con una **clave administrada por el cliente** en AWS KMS. Activar las **claves de bucket** (*S3 Bucket Keys*) reduce el número de llamadas a KMS y, con ello, su coste.
 - **Amazon EFS** y **Amazon RDS** permiten activar el cifrado en reposo al crear el recurso.
 
-```bash
-# Cifrado por defecto del bucket con una clave de KMS y clave de bucket activada
-aws s3api put-bucket-encryption --bucket ud5-destino-<iniciales> \
-    --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"aws:kms","KMSMasterKeyID":"<arn-clave-kms>"},"BucketKeyEnabled":true}]}'
-```
+=== "Consola AWS"
+
+    1. Abrir el *bucket* → pestaña **Propiedades** → **Cifrado predeterminado** → **Editar**.
+    2. **Tipo de cifrado**: **Cifrado del servidor con claves de AWS KMS (SSE-KMS)**.
+    3. **Clave de AWS KMS**: **Elegir entre sus claves de AWS KMS** y seleccionar la clave administrada por el cliente.
+    4. **Clave de bucket**: **Habilitar**. Pulsar **Guardar cambios**.
+
+=== "AWS CLI"
+
+    ```bash
+    # Cifrado por defecto del bucket con una clave de KMS y clave de bucket activada
+    aws s3api put-bucket-encryption --bucket $username-abdan-destino \
+        --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"aws:kms","KMSMasterKeyID":"<arn-clave-kms>"},"BucketKeyEnabled":true}]}'
+    ```
 
 ---
 
@@ -85,7 +109,7 @@ El principio de **mínimo privilegio** implica que cada servicio y cada usuario 
 - Las **políticas de bucket** pueden limitar el acceso a determinados roles, a un *endpoint* de VPC concreto (condición `aws:SourceVpce`) o a conexiones cifradas.
 - Las **políticas de clave de KMS** controlan quién puede cifrar y descifrar con cada clave.
 
-> **En el Learner Lab** no se pueden crear roles IAM; se utiliza el rol predefinido `LabRole`, que tiene permisos amplios. En los informes de práctica se pide **describir** qué permisos mínimos tendría el rol en un entorno real.
+> **En el Learner Lab** no se pueden crear roles IAM; se utiliza el rol predefinido `LabRole`, que tiene permisos amplios. Por eso, la práctica de migración con DMS se realiza en la cuenta de empresa, donde se crea un rol específico para cada servicio con los permisos mínimos.
 
 ---
 
@@ -127,6 +151,30 @@ Sobre estas métricas se definen **alarmas de CloudWatch**, por ejemplo cuando n
 }
 ```
 
+=== "Consola AWS"
+
+    1. **Amazon SNS → Temas → Crear tema**: tipo **Estándar**, nombre `$username-abdan-alertas`. En el tema, **Crear suscripción** con el protocolo **Correo electrónico** y confirmarla desde el correo recibido.
+    2. **Amazon EventBridge → Reglas → Crear regla** (*Create rule*), en el bus `default`, con el tipo **Regla con un patrón de eventos**.
+    3. En **Patrón de eventos**, elegir **Patrones personalizados (editor JSON)** y pegar el patrón anterior.
+    4. **Destino**: **Tema de SNS** → `$username-abdan-alertas`. Pulsar **Crear regla**.
+
+=== "AWS CLI"
+
+    ```bash
+    # Tema y suscripción por correo (hay que confirmarla desde el correo recibido)
+    aws sns create-topic --name $username-abdan-alertas
+    aws sns subscribe --topic-arn <arn-tema> --protocol email \
+        --notification-endpoint <correo>
+
+    # Regla con el patrón anterior (guardado en patron-datasync.json) y destino SNS
+    aws events put-rule --name $username-abdan-datasync-errores \
+        --event-pattern file://patron-datasync.json
+    aws events put-targets --rule $username-abdan-datasync-errores \
+        --targets Id=sns,Arn=<arn-tema>
+    ```
+
+    Si se usa la CLI, la política de acceso del tema debe permitir `sns:Publish` al servicio `events.amazonaws.com`; la consola la añade automáticamente.
+
 ---
 
 ## 7. Auditoría
@@ -166,8 +214,22 @@ Estos registros constituyen la **evidencia** de que la transferencia se ha reali
 ## 10. Preguntas de autoevaluación
 
 1. ¿Qué diferencia hay entre un *endpoint* de puerta de enlace y un *endpoint* de interfaz?
+
+    ??? success "Solución"
+
+        El *endpoint* de puerta de enlace añade una ruta a la tabla de rutas, solo sirve para S3 y DynamoDB y no tiene coste. El de interfaz crea una interfaz de red con IP privada en la subred (AWS PrivateLink), sirve para muchos servicios, se protege con grupos de seguridad y se factura por hora y por GB.
+
 2. ¿Por qué no basta con el cifrado por defecto SSE-S3 si la organización necesita auditar cada uso de la clave de cifrado?
+
+    ??? success "Solución"
+
+        Con SSE-S3, las claves las gestiona S3 y su uso no queda registrado de forma individual. Con SSE-KMS y una clave administrada por el cliente, cada uso de la clave queda en CloudTrail y la política de la clave controla quién puede cifrar y descifrar.
+
 3. Diseña una regla de EventBridge que avise cuando una ejecución de DataSync termina correctamente. ¿Qué cambiarías respecto a la del apartado 6.2?
+
+    ??? success "Solución"
+
+        El mismo patrón cambiando el estado: `"detail": { "State": ["SUCCESS"] }` en lugar de `["ERROR"]`.
 
 ---
 

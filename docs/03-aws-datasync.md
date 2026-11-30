@@ -98,36 +98,54 @@ Cada ejecución pasa por las fases **Lanzamiento → Preparación → Transferen
 
 ---
 
-## 6. Ejemplo con la AWS CLI: de Amazon EFS a Amazon S3
+## 6. Ejemplo: de Amazon EFS a Amazon S3
 
 Este ejemplo reproduce el escenario de la práctica corta. Requiere un sistema de ficheros EFS con un destino de montaje, un *bucket* S3 y un rol con permisos sobre el *bucket* (en el Learner Lab, `LabRole`).
 
-```bash
-# 1. Ubicación de origen: EFS
-#    DataSync crea interfaces de red en la subred indicada; el grupo de seguridad
-#    debe permitir el tráfico NFS (TCP 2049) hacia el destino de montaje de EFS.
-aws datasync create-location-efs \
-    --efs-filesystem-arn arn:aws:elasticfilesystem:us-east-1:<cuenta>:file-system/<fs-id> \
-    --ec2-config SubnetArn=arn:aws:ec2:us-east-1:<cuenta>:subnet/<subnet-id>,SecurityGroupArns=arn:aws:ec2:us-east-1:<cuenta>:security-group/<sg-id>
+=== "Consola AWS"
 
-# 2. Ubicación de destino: S3
-aws datasync create-location-s3 \
-    --s3-bucket-arn arn:aws:s3:::ud5-destino-<iniciales> \
-    --subdirectory /datasync \
-    --s3-config BucketAccessRoleArn=arn:aws:iam::<cuenta>:role/LabRole
+    1. **DataSync → Transferencia de datos → Ubicaciones → Crear ubicación** (*Create location*).
+        - **Tipo de ubicación**: **Sistema de archivos de Amazon EFS**. Elegir el sistema de archivos, la **subred** de un destino de montaje y un **grupo de seguridad** que permita el tráfico NFS (TCP 2049) hacia ese destino de montaje. Pulsar **Crear ubicación**.
+    2. Crear una segunda ubicación de tipo **Amazon S3**: *bucket* `$username-abdan-destino`, **Carpeta** `/datasync` y el **Rol de IAM** de acceso al *bucket* (en el Learner Lab, `LabRole`).
+    3. **Tareas → Crear tarea** (*Create task*). Elegir **Elegir una ubicación existente** para el origen (EFS) y para el destino (S3).
+    4. En **Configurar ajustes**:
+        - **Nombre de la tarea**: `$username-abdan-efs-a-s3`.
+        - **Verificación**: **Verificar solo los datos transferidos**.
+        - **Modo de transferencia**: **Transferir solo los datos que han cambiado**.
+        - **Exclusiones**: patrón `*.tmp`.
+        - **Programación**: frecuencia **Diaria**, a las 02:00 UTC.
+        - **Registro de tareas**: elegir o crear un grupo de CloudWatch Logs.
+    5. Revisar y pulsar **Crear tarea**.
+    6. Para una ejecución manual, seleccionar la tarea → **Iniciar** → **Iniciar con valores predeterminados**. La pestaña **Historial** muestra cada ejecución con su estado, los datos transferidos y el resultado de la verificación.
 
-# 3. Tarea con verificación, transferencia incremental, filtro y programación diaria
-aws datasync create-task --name ud5-efs-a-s3 \
-    --source-location-arn <arn-ubicacion-efs> \
-    --destination-location-arn <arn-ubicacion-s3> \
-    --options VerifyMode=ONLY_FILES_TRANSFERRED,TransferMode=CHANGED \
-    --excludes FilterType=SIMPLE_PATTERN,Value="*.tmp" \
-    --schedule ScheduleExpression="cron(0 2 * * ? *)"
+=== "AWS CLI"
 
-# 4. Ejecución manual y seguimiento
-aws datasync start-task-execution --task-arn <arn-tarea>
-aws datasync describe-task-execution --task-execution-arn <arn-ejecucion>
-```
+    ```bash
+    # 1. Ubicación de origen: EFS
+    #    DataSync crea interfaces de red en la subred indicada; el grupo de seguridad
+    #    debe permitir el tráfico NFS (TCP 2049) hacia el destino de montaje de EFS.
+    aws datasync create-location-efs \
+        --efs-filesystem-arn arn:aws:elasticfilesystem:us-east-1:<cuenta>:file-system/<fs-id> \
+        --ec2-config SubnetArn=arn:aws:ec2:us-east-1:<cuenta>:subnet/<subnet-id>,SecurityGroupArns=arn:aws:ec2:us-east-1:<cuenta>:security-group/<sg-id>
+
+    # 2. Ubicación de destino: S3
+    aws datasync create-location-s3 \
+        --s3-bucket-arn arn:aws:s3:::$username-abdan-destino \
+        --subdirectory /datasync \
+        --s3-config BucketAccessRoleArn=arn:aws:iam::<cuenta>:role/LabRole
+
+    # 3. Tarea con verificación, transferencia incremental, filtro y programación diaria
+    aws datasync create-task --name $username-abdan-efs-a-s3 \
+        --source-location-arn <arn-ubicacion-efs> \
+        --destination-location-arn <arn-ubicacion-s3> \
+        --options VerifyMode=ONLY_FILES_TRANSFERRED,TransferMode=CHANGED \
+        --excludes FilterType=SIMPLE_PATTERN,Value="*.tmp" \
+        --schedule ScheduleExpression="cron(0 2 * * ? *)"
+
+    # 4. Ejecución manual y seguimiento
+    aws datasync start-task-execution --task-arn <arn-tarea>
+    aws datasync describe-task-execution --task-execution-arn <arn-ejecucion>
+    ```
 
 La salida de `describe-task-execution` incluye el estado, los bytes y ficheros transferidos y el resultado de la verificación.
 
@@ -175,8 +193,22 @@ La salida de `describe-task-execution` incluye el estado, los bytes y ficheros t
 ## 11. Preguntas de autoevaluación
 
 1. ¿Por qué no es necesario desplegar un agente para transferir datos de Amazon EFS a Amazon S3 dentro de la misma cuenta?
+
+    ??? success "Solución"
+
+        El agente solo es necesario para leer almacenamiento que AWS no alcanza directamente (local u otras nubes). Entre servicios de AWS de la misma cuenta, DataSync accede a EFS mediante interfaces de red que crea en la subred indicada y a S3 asumiendo un rol IAM.
+
 2. Una tarea programada diariamente copia 50 GB nuevos cada día en modo básico. Estima su coste mensual de DataSync.
+
+    ??? success "Solución"
+
+        50 GB × 30 días = 1500 GB al mes; 1500 × 0,0125 USD = **18,75 USD al mes** de DataSync, sin contar las peticiones y el almacenamiento de S3.
+
 3. ¿Qué opción de la tarea usarías para que la transferencia no sature la línea de la empresa en horario laboral?
+
+    ??? success "Solución"
+
+        El **límite de ancho de banda** de la tarea (en MiB/s). También puede programarse la ejecución fuera del horario laboral.
 
 ---
 

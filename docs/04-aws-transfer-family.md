@@ -93,32 +93,52 @@ Cada flujo puede definir pasos de **gestión de excepciones** para cuando falla 
 
 ---
 
-## 7. Ejemplo con la AWS CLI
+## 7. Ejemplo: servidor SFTP con un usuario aislado
 
 > **Advertencia de coste.** Un servidor de Transfer Family se factura **por hora y por protocolo mientras exista**, se use o no (unos 216 USD al mes por un solo protocolo). En el Learner Lab, este ejemplo debe realizarse como demostración breve y el servidor debe **eliminarse inmediatamente** después.
 
+=== "Consola AWS"
+
+    1. **AWS Transfer Family → Servidores → Crear servidor** (*Create server*).
+    2. **Protocolos**: solo **SFTP**.
+    3. **Proveedor de identidades**: **Administrado por el servicio** (*Service managed*).
+    4. **Punto de conexión**: **Accesible públicamente** (*Publicly accessible*).
+    5. **Dominio**: **Amazon S3**. Mantener los demás valores, añadir la etiqueta `Proyecto = UD5` y pulsar **Crear servidor**.
+    6. Abrir el servidor y, en **Usuarios**, pulsar **Añadir usuario** (*Add user*):
+        - **Nombre de usuario**: `socio01`.
+        - **Rol**: el rol que da acceso al *bucket* (en el Learner Lab, `LabRole`).
+        - **Directorio de inicio**: *bucket* `$username-abdan-destino` y carpeta `socios/socio01`, con la casilla **Restringido** (*Restricted*) marcada. Esta casilla crea el directorio lógico que encierra al usuario en su carpeta.
+        - **Clave pública SSH**: el contenido de `~/.ssh/socio01.pub`.
+    7. Pulsar **Añadir**.
+    8. Al terminar, seleccionar el servidor → **Acciones** → **Eliminar**.
+
+=== "AWS CLI"
+
+    ```bash
+    # 1. Servidor SFTP público con usuarios gestionados por el servicio
+    aws transfer create-server \
+        --protocols SFTP \
+        --endpoint-type PUBLIC \
+        --identity-provider-type SERVICE_MANAGED \
+        --tags Key=Proyecto,Value=UD5
+
+    # 2. Usuario encerrado en su carpeta del bucket mediante un directorio lógico
+    aws transfer create-user \
+        --server-id <id-servidor> \
+        --user-name socio01 \
+        --role arn:aws:iam::<cuenta>:role/LabRole \
+        --home-directory-type LOGICAL \
+        --home-directory-mappings '[{"Entry":"/","Target":"/$username-abdan-destino/socios/socio01"}]' \
+        --ssh-public-key-body "$(cat ~/.ssh/socio01.pub)"
+
+    # 3. Eliminación del servidor al terminar
+    aws transfer delete-server --server-id <id-servidor>
+    ```
+
+Con el servidor creado, y antes de eliminarlo, el socio se conecta con su cliente SFTP habitual:
+
 ```bash
-# 1. Servidor SFTP público con usuarios gestionados por el servicio
-aws transfer create-server \
-    --protocols SFTP \
-    --endpoint-type PUBLIC \
-    --identity-provider-type SERVICE_MANAGED \
-    --tags Key=Proyecto,Value=UD5
-
-# 2. Usuario encerrado en su carpeta del bucket mediante un directorio lógico
-aws transfer create-user \
-    --server-id <id-servidor> \
-    --user-name socio01 \
-    --role arn:aws:iam::<cuenta>:role/LabRole \
-    --home-directory-type LOGICAL \
-    --home-directory-mappings '[{"Entry":"/","Target":"/ud5-destino-<iniciales>/socios/socio01"}]' \
-    --ssh-public-key-body "$(cat ~/.ssh/socio01.pub)"
-
-# 3. Conexión desde el cliente
 sftp -i ~/.ssh/socio01 socio01@<id-servidor>.server.transfer.us-east-1.amazonaws.com
-
-# 4. Eliminación del servidor al terminar
-aws transfer delete-server --server-id <id-servidor>
 ```
 
 ---
@@ -167,8 +187,22 @@ A diferencia de la mayoría de los servicios de transferencia, Transfer Family t
 ## 12. Preguntas de autoevaluación
 
 1. Un banco exige conectarse a una IP fija y que solo su red pueda acceder al servidor. ¿Qué tipo de *endpoint* configurarías?
+
+    ??? success "Solución"
+
+        Un *endpoint* de **VPC con acceso desde Internet**: usa direcciones IP elásticas fijas y un grupo de seguridad que solo admita las direcciones del banco.
+
 2. ¿Por qué FTP solo puede habilitarse en un *endpoint* de VPC interno?
+
+    ??? success "Solución"
+
+        Porque FTP no cifra ni las credenciales ni los datos. AWS solo permite usarlo en redes internas, donde el tráfico no queda expuesto a Internet.
+
 3. ¿Qué mecanismo usarías para que cada proveedor solo vea su propia carpeta del *bucket*?
+
+    ??? success "Solución"
+
+        Los **directorios lógicos**: el directorio de inicio restringido encierra al usuario en su carpeta del *bucket*, que es lo único que ve. Puede reforzarse con una política de sesión que limite el rol a ese prefijo.
 
 ---
 

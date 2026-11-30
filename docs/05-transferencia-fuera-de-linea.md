@@ -133,8 +133,22 @@ Un patrón habitual en migraciones grandes combina ambas modalidades: una **carg
 ## 8. Preguntas de autoevaluación
 
 1. ¿Por qué el código de desbloqueo y el manifiesto de un Snowball se distribuyen por separado?
+
+    ??? success "Solución"
+
+        Para separar las credenciales: con uno solo no se puede desbloquear el dispositivo. Si alguien intercepta el dispositivo y uno de los dos elementos, sigue sin poder acceder a los datos.
+
 2. Una empresa debe migrar 500 TB a `eu-south-2` y dispone de una línea de 1 Gbps. Calcula el tiempo por red y razona qué alternativas tendría hoy.
+
+    ??? success "Solución"
+
+        $T = \frac{500 \times 8 \times 10^{12}}{10^{9} \times 0{,}8} = 5 \times 10^{6}\ \text{s} \approx 58\ \text{días}$. Snowball ya no está disponible para clientes nuevos, así que las alternativas son llevar los datos a un AWS Data Transfer Terminal europeo (Múnich, Londres o París), ampliar el enlace (con 10 Gbps serían unos 5,8 días) o combinar una carga física inicial con una sincronización incremental en línea.
+
 3. ¿Qué herramienta usarías para trasladar los cambios producidos en el origen después de una carga física inicial?
+
+    ??? success "Solución"
+
+        **AWS DataSync** en modo incremental (transferir solo los datos que han cambiado), que copia los cambios producidos desde la carga física inicial.
 
 ---
 

@@ -25,6 +25,7 @@ theme:
 markdown_extensions:
 
   - admonition
+  - pymdownx.details
   - attr_list
   - md_in_html
 
@@ -34,6 +35,10 @@ markdown_extensions:
       pygments_lang_class: true
 
   - pymdownx.superfences
+
+  # Inclusión de los scripts de docs/scripts en la práctica
+  - pymdownx.snippets:
+      check_paths: true
 
   - pymdownx.inlinehilite
 
@@ -50,17 +55,27 @@ markdown_extensions:
 extra_javascript:
   - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
 
+# Documentos que no se publican en el sitio
+exclude_docs: |
+  notas-profesorado.md
+
 nav:
-  - Semana 1:
+  - Inicio: "index.md"
+
+  - Fundamentos:
       - Fundamentos de la migración de datos: "01-fundamentos-migracion-datos.md"
+
+  - Transferencia de ficheros y objetos:
       - Amazon S3 como destino de datos: "02-amazon-s3-destino-datos.md"
       - AWS DataSync: "03-aws-datasync.md"
       - AWS Transfer Family: "04-aws-transfer-family.md"
       - Transferencia fuera de línea: "05-transferencia-fuera-de-linea.md"
-      - Seguridad, monitorización y auditoría: "07-seguridad-monitorizacion-auditoria.md"
 
-  - Semana 2:
-      - "Migración de bases de datos: técnicas y planificación": "06a-migracion-bases-datos.md"
+  - Migración de bases de datos:
+      - "Técnicas y planificación": "06a-migracion-bases-datos.md"
       - AWS Database Migration Service (DMS): "06b-aws-dms.md"
+
+  - Seguridad, monitorización y auditoría: "07-seguridad-monitorizacion-auditoria.md"
+
   - Prácticas:
-      - "Migración con DMS": practica-migracion-dms-aurora.md
+      - "[EVALUABLE] Migración de MySQL a Aurora PostgreSQL con DMS": "practica-migracion-dms-aurora.md"

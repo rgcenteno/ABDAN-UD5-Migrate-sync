@@ -33,7 +33,7 @@ SELECT 'proveedor' AS tabla, COUNT(*) AS filas,
 FROM proveedor
 UNION ALL
 SELECT 'trabajadores' AS tabla, COUNT(*) AS filas,
-       SUM(('x' || left(md5(concat_ws('|', username::text, salariobruto::text, retencionirpf::text, activo::text, id_rol::text, id_country::text)), 8))::bit(32)::bigint) AS suma_md5
+       SUM(('x' || left(md5(concat_ws('|', username::text, salariobruto::text, retencionirpf::text, activo::int::text, id_rol::text, id_country::text)), 8))::bit(32)::bigint) AS suma_md5
 FROM trabajadores
 UNION ALL
 SELECT 'usuario_sistema' AS tabla, COUNT(*) AS filas,

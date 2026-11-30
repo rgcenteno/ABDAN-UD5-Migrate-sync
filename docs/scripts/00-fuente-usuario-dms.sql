@@ -1,11 +1,17 @@
 -- =====================================================================
 -- 00-fuente-usuario-dms.sql
--- Se ejecuta en RDS for MySQL como admin. Sustituya <CLAVE_DMS>.
+-- Se ejecuta en RDS for MySQL 8.0 como admin. Sustituya <CLAVE_DMS> y
+-- <CLAVE_SC> (véase el enunciado).
 -- =====================================================================
-CREATE USER 'dms_user'@'10.50.%' IDENTIFIED BY '<CLAVE_DMS>' REQUIRE SSL;
 
-GRANT SELECT ON ud5.* TO 'dms_user'@'10.50.%';                 -- carga completa
-GRANT REPLICATION CLIENT, REPLICATION SLAVE ON *.* TO 'dms_user'@'10.50.%';   -- CDC
+-- Usuario de la tarea de DMS: carga completa y CDC.
+CREATE USER 'dms_user'@'10.0.%' IDENTIFIED BY '<CLAVE_DMS>' REQUIRE SSL;
+GRANT SELECT ON ud5.* TO 'dms_user'@'10.0.%';                              -- carga completa
+GRANT REPLICATION CLIENT, REPLICATION SLAVE ON *.* TO 'dms_user'@'10.0.%'; -- CDC
+
+-- Usuario de DMS Schema Conversion: solo lectura de los metadatos.
+CREATE USER 'sc_user'@'10.0.%' IDENTIFIED BY '<CLAVE_SC>' REQUIRE SSL;
+GRANT SELECT, SHOW VIEW ON *.* TO 'sc_user'@'10.0.%';
 
 -- Conserva los registros binarios durante 24 horas para la replicación.
 CALL mysql.rds_set_configuration('binlog retention hours', 24);

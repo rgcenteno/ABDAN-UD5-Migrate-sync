@@ -189,8 +189,22 @@ AWS DMS incluye además una **validación automática** fila a fila, que se estu
 ## 8. Preguntas de autoevaluación
 
 1. Una tienda en línea con una base de datos MySQL de 400 GB no puede estar parada más de 15 minutos. ¿Qué técnica descartarías y cuál propondrías?
+
+    ??? success "Solución"
+
+        Se descartan el volcado lógico y la copia física, porque obligan a detener las escrituras durante todo el proceso, que con 400 GB dura horas. Se propone una carga inicial con **replicación** de los cambios: AWS DMS con carga completa + CDC, o carga inicial más replicación nativa de MySQL. Así la inactividad se reduce al corte.
+
 2. ¿Por qué el volcado con `mysqldump` puede fallar al restaurarse en Amazon RDS? ¿Qué opción lo evita?
+
+    ??? success "Solución"
+
+        Porque en Amazon RDS no existe el privilegio `SUPER`, y el volcado puede incluir cláusulas `DEFINER` de otros usuarios o sentencias de GTID. Se evita con `--set-gtid-purged=OFF` y revisando los `DEFINER`.
+
 3. Enumera los pasos del corte y explica qué ocurre si se cambia la cadena de conexión antes de que la latencia de replicación llegue a cero.
+
+    ??? success "Solución"
+
+        Comprobar que la latencia es casi cero, detener las escrituras en el origen, esperar a latencia cero, validar, cambiar la cadena de conexión y supervisar el destino. Si se cambia antes, los últimos cambios del origen aún no han llegado al destino: la aplicación trabajaría con datos incompletos y los cambios que sigan llegando podrían sobrescribir o contradecir los nuevos.
 
 ---
 

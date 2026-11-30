@@ -9,21 +9,17 @@
 
 ## 1. Introducción
 
-**AWS Database Migration Service (DMS)** es un servicio gestionado para migrar bases de datos a AWS y replicar datos entre bases de datos. Lee los datos del origen, los transforma si es necesario y los escribe en el destino. Mientras tanto, la base de datos de origen **sigue en servicio**.
+**AWS Database Migration Service (DMS)** es un servicio gestionado para migrar bases de datos a AWS y replicar datos entre ellas mientras el origen **sigue en servicio**. Reúne dos funciones complementarias:
 
-Sus usos principales son:
-
-- **Migraciones homogéneas:** MySQL local → Amazon RDS for MySQL.
-- **Migraciones heterogéneas:** Oracle → Amazon Aurora PostgreSQL, junto con DMS Schema Conversion.
-- **Replicación continua** entre bases de datos, por ejemplo para alimentar un almacén de datos o mantener una copia sincronizada.
+- **Migración de datos:** una tarea copia las filas existentes y, opcionalmente, replica los cambios posteriores.
+- **DMS Schema Conversion:** en las migraciones **heterogéneas** (por ejemplo, MySQL → Aurora PostgreSQL), convierte antes el esquema al motor de destino.
 
 ### Objetivos
 
-- Identificar los componentes de DMS: instancia de replicación, puntos de enlace y tareas.
-- Distinguir los tipos de tarea: carga completa, CDC y carga completa más CDC.
+- Identificar los componentes y los tipos de tarea de DMS.
 - Preparar una base de datos MySQL como origen de CDC.
-- Configurar el mapeo de tablas, la validación y la monitorización de una tarea.
-- Conocer las opciones de DMS para migraciones heterogéneas y homogéneas.
+- Convertir un esquema con DMS Schema Conversion y personalizarlo con reglas de transformación.
+- Configurar, validar y supervisar una tarea de migración.
 
 ---
 
@@ -41,15 +37,12 @@ La instancia de replicación se despliega en una **subred privada** de la VPC y 
 
 | Componente | Descripción |
 |---|---|
-| **Instancia de replicación** | Instancia EC2 gestionada por AWS que ejecuta las tareas. Se elige la clase (por ejemplo, `dms.t3.medium`), el almacenamiento, la versión del motor de DMS y si es Multi-AZ. |
-| **DMS Serverless** | Alternativa a la instancia: DMS aprovisiona y escala la capacidad automáticamente. Se configura un mínimo y un máximo de **DCU** (*DMS Capacity Units*; 1 DCU = 2 GB de RAM), de 1 a 384. |
-| **Punto de enlace de origen** (*source endpoint*) | Datos de conexión a la base de datos de origen: motor, servidor, puerto, usuario y opciones SSL. |
-| **Punto de enlace de destino** (*target endpoint*) | Igual, para la base de datos de destino. Puede ser una base de datos, Amazon S3, Amazon Kinesis y otros. |
+| **Instancia de replicación** | Instancia EC2 gestionada por AWS que ejecuta las tareas. Se elige la clase (por ejemplo, `dms.t3.medium`), el almacenamiento, la versión del motor de DMS y si es Multi-AZ. Como alternativa, **DMS Serverless** aprovisiona y escala la capacidad automáticamente. |
+| **Punto de enlace de origen** (*source endpoint*) | Datos de conexión a la base de datos de origen: motor, servidor, puerto, usuario y modo SSL. |
+| **Punto de enlace de destino** (*target endpoint*) | Igual, para el destino. Puede ser una base de datos, Amazon S3, Amazon Kinesis y otros. |
 | **Tarea de migración** (*task*) | Une una instancia, un origen y un destino; define el tipo de migración, qué tablas se migran y cómo. |
 
-Antes de crear una tarea se debe **probar la conexión** de cada punto de enlace desde la instancia de replicación. La mayoría de los errores iniciales son de red (grupos de seguridad, rutas) o de credenciales.
-
-> **Versión del motor de DMS.** A noviembre de 2026, la versión por defecto es la 3.5.4 y la más reciente publicada es la 3.6.1. La versión determina los motores y funciones disponibles.
+Antes de crear una tarea se **prueba la conexión** de cada punto de enlace desde la instancia de replicación; la mayoría de los errores iniciales son de red o de credenciales. DMS necesita además dos roles de servicio con **nombres fijos**, `dms-vpc-role` y `dms-cloudwatch-logs-role`, que no pueden crearse en el Learner Lab: por eso la práctica se realiza en la cuenta de empresa.
 
 ---
 
@@ -69,163 +62,48 @@ En una tarea de **carga completa + CDC**, el proceso tiene tres fases:
 
 ---
 
-## 5. Preparación del origen para CDC (MySQL)
+## 5. Preparación del origen para CDC (Amazon RDS for MySQL)
 
-Para capturar cambios, DMS lee el **registro binario** de MySQL. Por tanto, el origen debe tenerlo activado con un formato concreto.
+Para capturar cambios, DMS lee el **registro binario** de MySQL. En RDS for MySQL se activa con las **copias de seguridad automáticas** y un **grupo de parámetros** con `binlog_format = ROW` y `binlog_row_image = FULL`; además, hay que ampliar la **retención del binlog** y crear un **usuario de migración** con privilegios mínimos.
 
-### 5.1. MySQL autogestionado (local o en EC2)
+=== "Consola AWS"
 
-Parámetros en `my.cnf`:
+    1. **Aurora and RDS → Grupos de parámetros → Crear grupo de parámetros**. **Familia de grupos de parámetros**: `mysql8.0`; **Tipo**: **DB Parameter Group**; nombre `$username-abdan-mysql80-params`.
+    2. Abrir el grupo → **Editar** y establecer `binlog_format = ROW` y `binlog_row_image = full`. **Guardar cambios**.
+    3. **Bases de datos** → seleccionar la instancia → **Modificar**. En **Configuración adicional**, elegir el grupo `$username-abdan-mysql80-params` y comprobar que el **periodo de retención de copia de seguridad** es de al menos 1 día. Aplicar **inmediatamente**.
+    4. **Acciones → Reiniciar** para que el grupo de parámetros quede en estado *in-sync*.
 
-| Parámetro | Valor requerido |
-|---|---|
-| `server_id` | 1 o mayor |
-| `log-bin` | Ruta del registro binario (activa el *binlog*) |
-| `binlog_format` | `ROW` |
-| `binlog_row_image` | `FULL` |
-| `binlog_expire_logs_seconds` | 86400 (1 día) o más, en MySQL 8.0 y posteriores |
-| `binlog_checksum` | `NONE`, solo con versiones de DMS 3.4.7 o anteriores |
-| `log_slave_updates` | `TRUE`, si el origen es una réplica de lectura |
+=== "AWS CLI"
 
-```ini
-[mysqld]
-server_id                  = 1
-log-bin                    = /var/log/mysql/mysql-bin
-binlog_format              = ROW
-binlog_row_image           = FULL
-binlog_expire_logs_seconds = 86400
-```
+    ```bash
+    aws rds create-db-parameter-group --db-parameter-group-name $username-abdan-mysql80-params \
+        --db-parameter-group-family mysql8.0 --description "Origen DMS con CDC"
+    aws rds modify-db-parameter-group --db-parameter-group-name $username-abdan-mysql80-params \
+        --parameters "ParameterName=binlog_format,ParameterValue=ROW,ApplyMethod=immediate" \
+                     "ParameterName=binlog_row_image,ParameterValue=full,ApplyMethod=immediate"
+    aws rds modify-db-instance --db-instance-identifier $username-abdan-mysql \
+        --db-parameter-group-name $username-abdan-mysql80-params --backup-retention-period 1 \
+        --apply-immediately
+    aws rds reboot-db-instance --db-instance-identifier $username-abdan-mysql
+    ```
 
-### 5.2. Amazon RDS for MySQL como origen
-
-- Activar las **copias de seguridad automáticas**, que habilitan el registro binario.
-- En el grupo de parámetros: `binlog_format = ROW` y `binlog_row_image = FULL`. Después, reiniciar la instancia para que todas las sesiones usen el nuevo formato.
-- Ampliar la **retención del binlog**, porque RDS lo purga muy pronto:
+Las sentencias siguientes se ejecutan en el cliente `mysql`:
 
 ```sql
+-- Retención del binlog durante 24 horas
 CALL mysql.rds_set_configuration('binlog retention hours', 24);
+
+-- Usuario de migración: lectura para la carga completa y replicación para el CDC
+CREATE USER 'dms_user'@'%' IDENTIFIED BY 'contraseña-segura' REQUIRE SSL;
+GRANT SELECT ON ud5.* TO 'dms_user'@'%';
+GRANT REPLICATION CLIENT, REPLICATION SLAVE ON *.* TO 'dms_user'@'%';
 ```
 
-### 5.3. Usuario de DMS en el origen
-
-```sql
-CREATE USER 'dms_user'@'%' IDENTIFIED BY 'contraseña-segura';
-GRANT SELECT ON tienda.* TO 'dms_user'@'%';                         -- carga completa y CDC
-GRANT REPLICATION CLIENT, REPLICATION SLAVE ON *.* TO 'dms_user'@'%';  -- solo para CDC
-```
-
-### 5.4. Limitaciones relevantes
-
-- **DDL durante el CDC:** se replican `CREATE TABLE`, `ADD COLUMN`, `DROP COLUMN`, cambios de tipo y renombrado de columnas. **No** se replican `DROP TABLE` ni `RENAME TABLE`.
-- **Columnas generadas** (`VIRTUAL`, `GENERATED ALWAYS`): sus cambios no se capturan.
-- **LOB:** si la tarea no incluye LOB, no se migran las columnas `MEDIUMTEXT`, `LONGTEXT`, `MEDIUMBLOB` ni `LONGBLOB`.
-- **Tablas sin clave primaria:** DMS necesita identificar cada fila para aplicar actualizaciones y borrados. Conviene añadir una clave primaria antes de migrar.
-- **Ficheros binlog muy grandes** (más de 4 GB) pueden hacer fallar la tarea.
-
-Para PostgreSQL, el equivalente es activar la **replicación lógica**: `wal_level = logical` en un servidor propio, o el parámetro `rds.logical_replication = 1` en Amazon RDS.
+En PostgreSQL, el equivalente es el parámetro `rds.logical_replication = 1`.
 
 ---
 
-## 6. Qué migra DMS y qué no
-
-DMS migra **datos**. Al crear las tablas en el destino, solo crea los objetos básicos: tablas, claves primarias y, en algunos casos, índices únicos. **No** migra índices secundarios, claves foráneas, procedimientos, funciones, disparadores, vistas ni usuarios.
-
-Por eso, en una migración homogénea se sigue este orden:
-
-1. Crear el **esquema** en el destino con las herramientas nativas, sin datos: `mysqldump --no-data --routines --triggers`.
-2. **Desactivar** temporalmente en el destino las claves foráneas y los disparadores, para que no interfieran con la carga.
-3. Ejecutar la tarea de DMS con el modo de preparación `DO_NOTHING` o `TRUNCATE_BEFORE_LOAD`.
-4. **Reactivar** las claves foráneas y los disparadores en el momento del corte.
-
-> Un disparador activo en el destino durante el CDC se ejecutaría dos veces: una en el origen, cuyo efecto ya llega replicado, y otra en el destino.
-
----
-
-## 7. Configuración de la tarea
-
-### 7.1. Mapeo de tablas
-
-El **mapeo de tablas** (*table mappings*) es un documento JSON con reglas de **selección** (qué se migra) y de **transformación** (cambios de nombre, columnas añadidas o eliminadas):
-
-```json
-{
-  "rules": [
-    {
-      "rule-type": "selection",
-      "rule-id": "1",
-      "rule-name": "incluir-tienda",
-      "object-locator": { "schema-name": "tienda", "table-name": "%" },
-      "rule-action": "include"
-    },
-    {
-      "rule-type": "selection",
-      "rule-id": "2",
-      "rule-name": "excluir-logs",
-      "object-locator": { "schema-name": "tienda", "table-name": "log_%" },
-      "rule-action": "exclude"
-    },
-    {
-      "rule-type": "transformation",
-      "rule-id": "3",
-      "rule-name": "renombrar-esquema",
-      "rule-target": "schema",
-      "object-locator": { "schema-name": "tienda" },
-      "rule-action": "rename",
-      "value": "tienda_prod"
-    }
-  ]
-}
-```
-
-No conviene usar el comodín `%` como nombre de esquema, porque incluiría los esquemas del sistema y la tarea fallaría en el destino.
-
-### 7.2. Ajustes principales
-
-| Ajuste | Opciones | Recomendación |
-|---|---|---|
-| **Preparación de las tablas de destino** | `DO_NOTHING`, `DROP_AND_CREATE`, `TRUNCATE_BEFORE_LOAD` | `DO_NOTHING` o `TRUNCATE_BEFORE_LOAD` si el esquema se ha creado antes. |
-| **Modo LOB** | No incluir, LOB limitado (tamaño máximo), LOB completo | LOB limitado si se conoce el tamaño máximo: es mucho más rápido. |
-| **Validación de datos** | Activada o desactivada | Activada (apartado 8). |
-| **Registro** | Registros de la tarea en CloudWatch Logs, con nivel por componente | Activado. |
-| **Detener tras la carga completa** | Detener antes o después de aplicar los cambios en caché | Útil para crear índices secundarios antes de iniciar el CDC. |
-
-### 7.3. Evaluación previa
-
-Las **evaluaciones previas a la migración** (*premigration assessments*) analizan la tarea antes de ejecutarla y avisan de problemas: tipos de datos no admitidos, tablas sin clave primaria, LOB o parámetros de CDC incorrectos. Sus resultados se guardan en S3.
-
----
-
-## 8. Validación de los datos
-
-Con la validación activada, DMS compara **fila a fila** el origen y el destino de cada tabla, tanto después de la carga completa como durante el CDC.
-
-- El resultado se consulta en las **estadísticas de la tabla**: filas validadas, pendientes y fallidas, y el estado de validación (`Validated`, `Mismatched records`, `Pending records`…).
-- Las discrepancias se registran en la tabla `awsdms_validation_failures_v1` del destino.
-- La validación consume recursos de la instancia y de ambas bases de datos; en tablas muy grandes alarga la migración.
-
-```bash
-aws dms describe-table-statistics --replication-task-arn <arn-tarea> \
-    --query "TableStatistics[].[TableName,FullLoadRows,Inserts,Updates,Deletes,ValidationState]" \
-    --output table
-```
-
----
-
-## 9. Monitorización
-
-| Métrica de CloudWatch | Significado |
-|---|---|
-| `FullLoadThroughputRowsTarget` | Filas por segundo escritas en el destino durante la carga completa. |
-| `CDCLatencySource` | Segundos de retraso entre el último cambio en el origen y su lectura por DMS. |
-| `CDCLatencyTarget` | Segundos de retraso entre el cambio en el origen y su aplicación en el destino. Es la métrica que decide el momento del corte. |
-| `CDCIncomingChanges` | Cambios recibidos pendientes de aplicar. |
-| `CPUUtilization`, `FreeableMemory` | Recursos de la instancia de replicación. |
-
-Además, los **eventos de DMS** (a través de Amazon EventBridge o de suscripciones de eventos) avisan de cambios de estado de la tarea y de fallos.
-
----
-
-## 10. Migraciones heterogéneas: DMS Schema Conversion
+## 6. Conversión del esquema con DMS Schema Conversion
 
 En una migración heterogénea, antes de mover los datos hay que **convertir el esquema y el código** al motor de destino.
 
@@ -233,130 +111,364 @@ En una migración heterogénea, antes de mover los datos hay que **convertir el 
 
 *Figura 2. DMS Schema Conversion convierte el esquema y genera un informe de evaluación; una tarea de DMS carga y replica después los datos.*
 
-**DMS Schema Conversion** es una función gestionada de DMS, accesible desde la consola, que:
+**DMS Schema Conversion** es una función gestionada y gratuita de DMS que usa el motor de **AWS Schema Conversion Tool (SCT)**.
 
-1. Lee los metadatos del origen y genera un **informe de evaluación** con lo que se convierte automáticamente y lo que requiere trabajo manual.
-2. Convierte tablas, vistas, procedimientos, funciones y disparadores al motor de destino.
-3. Aplica el código convertido en el destino o lo exporta como *scripts* SQL a Amazon S3.
+### 6.1. Elementos
 
-Usa el motor de conversión de **AWS Schema Conversion Tool (SCT)**, la aplicación de escritorio clásica para esta tarea. Para algunos orígenes (Oracle, SQL Server, Db2, SAP ASE hacia PostgreSQL) ofrece además conversión asistida por **IA generativa** para los objetos que las reglas no convierten. Su uso es gratuito: solo se paga el almacenamiento en S3.
-
-| Origen | Destinos admitidos |
+| Elemento | Función |
 |---|---|
-| Oracle | Aurora/RDS PostgreSQL, Aurora/RDS MySQL, Amazon Redshift |
-| SQL Server | Aurora/RDS PostgreSQL, Aurora/RDS MySQL |
-| PostgreSQL | Aurora/RDS MySQL |
-| MySQL | Aurora/RDS PostgreSQL |
-| IBM Db2 (LUW y z/OS) | Aurora/RDS PostgreSQL |
-| SAP ASE | Aurora/RDS PostgreSQL |
+| **Perfil de instancia** | Red y seguridad: VPC, grupo de subredes (al menos dos zonas de disponibilidad) y grupo de seguridad desde el que se conecta a las bases de datos. |
+| **Proveedores de datos** | Conexión al origen y al destino: motor, servidor, puerto, base de datos y modo SSL. |
+| **Secretos de Secrets Manager** | Credenciales de cada base de datos (`username` y `password`), con un **rol IAM** que permite a DMS leerlas. |
+| ***Bucket* S3 y rol** | El *bucket*, con **control de versiones**, guarda los informes de evaluación y los *scripts* exportados. |
+| **Proyecto de migración** | Reúne el perfil de instancia, los dos proveedores de datos con sus secretos y las **reglas de transformación**. |
 
-Tanto Schema Conversion como las migraciones homogéneas (apartado 11) se organizan en **proyectos de migración**, formados por un **perfil de instancia** (red y seguridad) y dos **proveedores de datos** (origen y destino).
+Requisitos de las bases de datos: en un origen MySQL, el usuario necesita `SELECT` y `SHOW VIEW` sobre `*.*`; en un destino Aurora o RDS for PostgreSQL, un usuario con el rol `rds_superuser` (el usuario maestro lo tiene). Como origen MySQL se admiten las versiones **5.5, 5.6, 5.7 y 8.0**.
+
+### 6.2. Proceso
+
+1. **Evaluar** (*Assess*): genera un **informe de evaluación** con lo que se convierte automáticamente y lo que requiere trabajo manual (*action items*).
+2. **Definir reglas de transformación** que ajustan la conversión.
+3. **Convertir** (*Convert*) y revisar el código generado.
+4. **Aplicar** (*Apply changes*) el esquema en el destino, o **guardarlo como SQL** (*Save as SQL*) en S3.
+
+### 6.3. Reglas de transformación
+
+Las **reglas de transformación** intervienen en la conversión sin editar el código generado. Se aplican sobre esquemas, tablas o columnas, en el orden en que se añaden:
+
+| Acción | Uso típico |
+|---|---|
+| `convert-lowercase` / `convert-uppercase` | Unificar el uso de mayúsculas y minúsculas en los nombres. En PostgreSQL, un identificador con mayúsculas obliga a usar comillas en todas las consultas. |
+| `rename`, `add-prefix`, `add-suffix`… | Renombrar esquemas, tablas o columnas. |
+| `change-data-type` | Forzar un tipo de datos concreto en una columna, con longitud, precisión o escala opcionales. |
+
+```json
+{
+  "rules": [
+    {
+      "rule-id": 1, "rule-type": "transformation", "rule-name": "columnas-en-minusculas",
+      "rule-action": "convert-lowercase", "rule-target": "column",
+      "object-locator": { "schema-name": "ud5", "table-name": "%", "column-name": "%" }
+    },
+    {
+      "rule-id": 2, "rule-type": "transformation", "rule-name": "activo-smallint",
+      "rule-action": "change-data-type", "rule-target": "column",
+      "object-locator": { "schema-name": "ud5", "table-name": "trabajadores", "column-name": "activo" },
+      "data-type": { "type": "SMALLINT" }
+    }
+  ]
+}
+```
+
+La primera regla pasa a minúsculas las columnas de `ud5`; la segunda conserva como número una columna `TINYINT(1)`, para que los valores 0 y 1 coincidan al validar.
+
+### 6.4. Creación del proyecto y conversión
+
+=== "Consola AWS"
+
+    1. **DMS → Perfiles de instancia → Crear perfil de instancia**: VPC, grupo de subredes de DMS (el mismo de la instancia de replicación, apartado 8.3), grupo de seguridad y, en **Configuración de la conversión de esquemas**, el *bucket* S3 y su rol.
+    2. **Proveedores de datos → Crear proveedor de datos**, para el origen (**MySQL**) y el destino (**Amazon Aurora PostgreSQL**): servidor, puerto, base de datos, **Modo SSL** `verify-full` y certificado.
+    3. **Proyectos de migración → Crear proyecto de migración**: perfil de instancia, origen y destino con su **ID de secreto** y su **rol de IAM**, y las **reglas de transformación**.
+    4. En el proyecto, **Conversión de esquemas → Iniciar conversión de esquemas** (*Launch schema conversion*).
+    5. En el panel del origen, marcar el esquema → **Acciones → Evaluar** y, tras revisar el informe, **Acciones → Convertir**.
+    6. En el panel del destino, marcar el esquema → **Acciones → Aplicar cambios** o **Guardar como SQL**.
+
+=== "AWS CLI"
+
+    ```bash
+    # 1. Perfil de instancia, proveedores de datos y proyecto
+    aws dms create-instance-profile --instance-profile-name $username-abdan-sc-perfil \
+        --subnet-group-identifier $username-abdan-dms-subredes --vpc-security-groups sg-dms \
+        --no-publicly-accessible --network-type IPV4
+    aws dms create-data-provider --data-provider-name $username-abdan-proveedor-mysql --engine mysql \
+        --settings "MySqlSettings={ServerName=<endpoint-mysql>,Port=3306,SslMode=verify-full,CertificateArn=<arn-certificado>}"
+    aws dms create-data-provider --data-provider-name $username-abdan-proveedor-aurora --engine aurora-postgresql \
+        --settings "PostgreSqlSettings={ServerName=<endpoint-aurora>,Port=5432,DatabaseName=ud5,SslMode=verify-full,CertificateArn=<arn-certificado>}"
+    aws dms create-migration-project --migration-project-name $username-abdan-sc-proyecto \
+        --instance-profile-identifier <arn-perfil> \
+        --source-data-provider-descriptors DataProviderIdentifier=<arn-proveedor-mysql>,SecretsManagerSecretId=$username-abdan-sc-origen,SecretsManagerAccessRoleArn=<arn-rol-sc-origen> \
+        --target-data-provider-descriptors DataProviderIdentifier=<arn-proveedor-aurora>,SecretsManagerSecretId=$username-abdan-sc-destino,SecretsManagerAccessRoleArn=<arn-rol-sc-destino> \
+        --schema-conversion-application-attributes S3BucketPath=s3://<bucket>/sc,S3BucketRoleArn=<arn-rol-sc-s3> \
+        --transformation-rules file://reglas-conversion.json
+
+    # 2. Evaluar y convertir el esquema ud5 del origen
+    ORIGEN='{"rules":[{"rule-type":"selection","rule-id":"1","rule-name":"1","object-locator":{"server-name":"<endpoint-mysql>","schema-name":"ud5"},"rule-action":"explicit"}]}'
+    aws dms start-metadata-model-assessment --migration-project-identifier <arn-proyecto> --selection-rules "$ORIGEN"
+    aws dms start-metadata-model-conversion --migration-project-identifier <arn-proyecto> --selection-rules "$ORIGEN"
+
+    # 3. Aplicar el esquema convertido en el destino
+    DESTINO='{"rules":[{"rule-type":"selection","rule-id":"1","rule-name":"1","object-locator":{"server-name":"<endpoint-aurora>","schema-name":"ud5"},"rule-action":"explicit"}]}'
+    aws dms start-metadata-model-export-to-target --migration-project-identifier <arn-proyecto> --selection-rules "$DESTINO"
+    ```
 
 ---
 
-## 11. Migraciones homogéneas de DMS
+## 7. Qué migra la tarea de DMS
 
-Para migraciones entre el **mismo motor** hacia Amazon RDS o Aurora (MySQL, PostgreSQL, MongoDB), DMS ofrece las **migraciones de datos homogéneas**. En ellas, DMS usa las **herramientas nativas** del motor en un entorno sin servidor que aprovisiona y escala automáticamente.
+La tarea de DMS migra **datos**: si crea ella las tablas, solo crea tablas y claves primarias, sin índices secundarios, claves ajenas, código ni usuarios. Por eso, el esquema se crea antes:
 
-- Admite carga completa, replicación continua y ambas.
-- Migra también objetos secundarios como funciones y procedimientos.
-- No incluye validación de datos integrada.
-- En MySQL, las reglas de selección solo se admiten en carga completa.
-- Se paga por hora mientras dura la migración, sin cargos de almacenamiento ni de transferencia.
-
-**Cuándo usar cada opción en una migración MySQL → RDS for MySQL:**
-
-| Necesidad | Opción |
+| Tipo de migración | Cómo se crea el esquema en el destino |
 |---|---|
-| Control fino de tablas, transformaciones y validación | Tarea de DMS clásica (instancia o Serverless) |
-| Migrar todo, incluidos procedimientos, con herramientas nativas y sin gestionar capacidad | Migración homogénea de DMS |
-| Sin DMS (o si DMS no está disponible) | Volcado inicial + replicación nativa (documento 6.1) |
+| Homogénea | Con las herramientas nativas, sin datos: `mysqldump --no-data --routines --triggers`. |
+| Heterogénea | Con DMS Schema Conversion. |
+
+La tarea se ejecuta entonces en modo `DO_NOTHING` o `TRUNCATE_BEFORE_LOAD`. Durante la carga y el CDC no deben estar activas en el destino **las claves ajenas** (DMS carga las tablas en paralelo, sin orden garantizado) ni **los disparadores** (se ejecutarían dos veces). Se retiran antes de la tarea y se restablecen en el **corte**, junto con el ajuste de las secuencias.
 
 ---
 
-## 12. Costes
+## 8. Configuración de la tarea
+
+### 8.1. Mapeo de tablas
+
+El **mapeo de tablas** (*table mappings*) es un JSON con reglas de **selección** (qué se migra) y de **transformación** (cambios de nombre). Es independiente de las reglas de DMS Schema Conversion: si el esquema convertido usa minúsculas, la tarea debe aplicar la misma transformación.
+
+```json
+{
+  "rules": [
+    {
+      "rule-type": "selection",
+      "rule-id": "1",
+      "rule-name": "incluir-esquema-ud5",
+      "object-locator": { "schema-name": "ud5", "table-name": "%" },
+      "rule-action": "include"
+    },
+    {
+      "rule-type": "transformation",
+      "rule-id": "2",
+      "rule-name": "columnas-en-minusculas",
+      "rule-target": "column",
+      "object-locator": { "schema-name": "ud5", "table-name": "%", "column-name": "%" },
+      "rule-action": "convert-lowercase"
+    }
+  ]
+}
+```
+
+No conviene usar `%` como nombre de esquema: incluiría los esquemas del sistema.
+
+### 8.2. Ajustes principales
+
+| Ajuste | Opciones | Recomendación |
+|---|---|---|
+| **Preparación de las tablas de destino** | `DO_NOTHING`, `DROP_AND_CREATE`, `TRUNCATE_BEFORE_LOAD` | `DO_NOTHING` o `TRUNCATE_BEFORE_LOAD` si el esquema se ha creado antes. |
+| **Modo LOB** | No incluir, LOB limitado (tamaño máximo), LOB completo | LOB limitado si se conoce el tamaño máximo: es mucho más rápido. |
+| **Validación de datos** | Activada o desactivada | Activada (apartado 9). |
+| **Registro** | Registros de la tarea en CloudWatch Logs | Activado. |
+| **Detener tras la carga completa** | Detener antes o después de aplicar los cambios en caché | Útil para crear índices secundarios antes de iniciar el CDC. |
+
+### 8.3. Creación de la instancia, los puntos de enlace y la tarea
+
+=== "Consola AWS"
+
+    1. **DMS → Grupos de subredes → Crear grupo de subredes** con subredes privadas de dos zonas.
+    2. **Instancias aprovisionadas → Crear instancia de replicación**: clase, grupo de subredes, grupo de seguridad y **Accesible públicamente** desmarcado.
+    3. **Puntos de enlace → Crear punto de enlace** de origen y de destino: motor, servidor, puerto, credenciales, **Modo SSL** y certificado. **Probar la conexión** antes de guardar.
+    4. **Tareas de migración de bases de datos → Crear tarea**: **Migrar los datos existentes y replicar los cambios en curso**, modo de preparación, modo LOB, validación y registros de CloudWatch.
+    5. En **Asignaciones de tablas**, elegir el **Editor JSON**, pegar el mapeo y pulsar **Crear tarea**.
+
+=== "AWS CLI"
+
+    ```bash
+    # 1. Grupo de subredes e instancia de replicación (subredes privadas)
+    aws dms create-replication-subnet-group \
+        --replication-subnet-group-identifier $username-abdan-dms-subredes \
+        --replication-subnet-group-description "Subredes privadas de vpc-abdan" \
+        --subnet-ids subnet-aaaa subnet-bbbb
+    aws dms create-replication-instance \
+        --replication-instance-identifier $username-abdan-dms-ri \
+        --replication-instance-class dms.t3.medium \
+        --allocated-storage 50 \
+        --replication-subnet-group-identifier $username-abdan-dms-subredes \
+        --vpc-security-group-ids sg-dms \
+        --no-publicly-accessible
+
+    # 2. Puntos de enlace de origen y destino, y prueba de conexión
+    aws dms create-endpoint --endpoint-identifier $username-abdan-origen-mysql --endpoint-type source \
+        --engine-name mysql --server-name <endpoint-mysql> --port 3306 \
+        --username dms_user --password '<contraseña>' \
+        --ssl-mode verify-full --certificate-arn <arn-certificado>
+    aws dms create-endpoint --endpoint-identifier $username-abdan-destino-aurora --endpoint-type target \
+        --engine-name aurora-postgresql --server-name <endpoint-aurora> --port 5432 \
+        --database-name ud5 --username dms_target --password '<contraseña>' \
+        --ssl-mode verify-full --certificate-arn <arn-certificado>
+    aws dms test-connection --replication-instance-arn <arn-instancia> --endpoint-arn <arn-origen>
+    aws dms test-connection --replication-instance-arn <arn-instancia> --endpoint-arn <arn-destino>
+
+    # 3. Tarea de carga completa + CDC con el mapeo de tablas del apartado 8.1
+    aws dms create-replication-task --replication-task-identifier $username-abdan-migracion \
+        --source-endpoint-arn <arn-origen> --target-endpoint-arn <arn-destino> \
+        --replication-instance-arn <arn-instancia> \
+        --migration-type full-load-and-cdc \
+        --table-mappings file://mapeo-tablas.json \
+        --replication-task-settings file://ajustes.json
+    aws dms start-replication-task --replication-task-arn <arn-tarea> \
+        --start-replication-task-type start-replication
+    ```
+
+---
+
+## 9. Validación y monitorización
+
+Con la **validación** activada, DMS compara **fila a fila** el origen y el destino, tras la carga y durante el CDC. El estado (`Validated`, `Mismatched records`…) aparece en las estadísticas de cada tabla y las discrepancias se registran en `awsdms_validation_failures_v1`.
+
+| Métrica de CloudWatch | Significado |
+|---|---|
+| `FullLoadThroughputRowsTarget` | Filas por segundo escritas en el destino durante la carga completa. |
+| `CDCLatencySource` | Segundos de retraso entre el último cambio en el origen y su lectura por DMS. |
+| `CDCLatencyTarget` | Segundos de retraso entre el cambio en el origen y su aplicación en el destino. Es la métrica que decide el momento del corte. |
+| `CDCIncomingChanges` | Cambios recibidos pendientes de aplicar. |
+
+Los **eventos de DMS** llegan a Amazon EventBridge y permiten avisar de los fallos de la tarea.
+
+=== "Consola AWS"
+
+    Seleccionar la tarea y abrir las pestañas **Estadísticas de tablas** (*Table statistics*) y **Métricas de CloudWatch**.
+
+=== "AWS CLI"
+
+    ```bash
+    aws dms describe-table-statistics --replication-task-arn <arn-tarea> \
+        --query "TableStatistics[].[TableName,FullLoadRows,Inserts,Updates,Deletes,ValidationState]" \
+        --output table
+    ```
+
+---
+
+## 10. Costes
 
 | Concepto | Modelo de precio |
 |---|---|
 | Instancia de replicación | Por hora según la clase, más el almacenamiento adicional. Las instancias T3 incluyen 50 GB. |
-| DMS Serverless | Por hora y DCU consumida. |
-| Migraciones homogéneas | Por hora mientras dura la migración. |
 | DMS Schema Conversion | Gratuito; solo se paga el almacenamiento en S3. |
 | Transferencia de datos | Gratuita la entrada a DMS y entre DMS y RDS o EC2 en la misma zona de disponibilidad; tarifa normal entre zonas, regiones o hacia fuera de AWS. |
 
-*Consulta los precios actuales por región en la página de precios de DMS y en la AWS Pricing Calculator.*
-
-El mayor error de coste es **olvidar la instancia de replicación encendida** al terminar. Hay que eliminarla, junto con sus puntos de enlace, cuando la migración ha concluido.
+El mayor error de coste es **olvidar la instancia de replicación encendida**. También cuenta la versión del origen: una instancia de RDS fuera del soporte estándar (MySQL 8.0 desde el 31 de julio de 2026) añade el cargo de **RDS Extended Support** por vCPU y hora. Los precios por región se consultan en la página de precios de DMS y en la AWS Pricing Calculator.
 
 ---
 
-## 13. Ejemplo con la AWS CLI
+## 11. Ideas clave
 
-```bash
-# 1. Grupo de subredes para la instancia de replicación (subredes privadas)
-aws dms create-replication-subnet-group \
-    --replication-subnet-group-identifier ud5-dms-subnets \
-    --replication-subnet-group-description "Subredes privadas UD5" \
-    --subnet-ids subnet-aaaa subnet-bbbb
-
-# 2. Instancia de replicación
-aws dms create-replication-instance \
-    --replication-instance-identifier ud5-dms \
-    --replication-instance-class dms.t3.medium \
-    --allocated-storage 50 \
-    --replication-subnet-group-identifier ud5-dms-subnets \
-    --vpc-security-group-ids sg-dms \
-    --no-publicly-accessible
-
-# 3. Puntos de enlace de origen y destino
-aws dms create-endpoint --endpoint-identifier ud5-origen --endpoint-type source \
-    --engine-name mysql --server-name 10.0.1.25 --port 3306 \
-    --username dms_user --password '<contraseña>'
-aws dms create-endpoint --endpoint-identifier ud5-destino --endpoint-type target \
-    --engine-name mysql --server-name tienda-db.xxxxxxxx.us-east-1.rds.amazonaws.com \
-    --port 3306 --username admin --password '<contraseña>' --ssl-mode require
-
-# 4. Probar las conexiones
-aws dms test-connection --replication-instance-arn <arn-instancia> --endpoint-arn <arn-origen>
-aws dms test-connection --replication-instance-arn <arn-instancia> --endpoint-arn <arn-destino>
-
-# 5. Tarea de carga completa + CDC con el mapeo de tablas del apartado 7.1
-aws dms create-replication-task --replication-task-identifier ud5-tienda \
-    --source-endpoint-arn <arn-origen> --target-endpoint-arn <arn-destino> \
-    --replication-instance-arn <arn-instancia> \
-    --migration-type full-load-and-cdc \
-    --table-mappings file://mapeo.json \
-    --replication-task-settings file://ajustes.json
-
-# 6. Inicio y seguimiento
-aws dms start-replication-task --replication-task-arn <arn-tarea> \
-    --start-replication-task-type start-replication
-aws dms describe-replication-tasks \
-    --filters Name=replication-task-arn,Values=<arn-tarea> \
-    --query "ReplicationTasks[0].[Status,ReplicationTaskStats.FullLoadProgressPercent]"
-```
-
-En un entorno real, en lugar de escribir la contraseña en el comando, el punto de enlace puede leer las credenciales de **AWS Secrets Manager**.
-
-> **En el Learner Lab.** DMS necesita el rol de servicio `dms-vpc-role` para crear la instancia de replicación en la VPC, y en el Learner Lab no se pueden crear roles IAM. Antes de la práctica hay que comprobar si el rol existe en la cuenta del laboratorio. Si no existe, la práctica se hará con la alternativa de volcado inicial más replicación nativa del documento 6.1.
-
----
-
-## 14. Ideas clave
-
-- DMS se compone de una instancia de replicación (o capacidad sin servidor), dos puntos de enlace y una tarea.
-- La tarea de carga completa + CDC permite migrar con el origen en servicio y reduce la inactividad al corte.
+- DMS se compone de una instancia de replicación, dos puntos de enlace y una tarea; la carga completa + CDC reduce la inactividad al corte.
 - En MySQL, el CDC requiere *binlog* en formato `ROW` con imagen `FULL`, retención suficiente y un usuario con privilegios de replicación.
-- DMS migra datos, no objetos secundarios: el esquema completo se crea antes y las claves foráneas y disparadores se activan en el corte.
-- La validación fila a fila y las métricas `CDCLatencySource` y `CDCLatencyTarget` indican cuándo es seguro hacer el corte.
-- En migraciones heterogéneas, DMS Schema Conversion convierte el esquema y una tarea de DMS mueve los datos.
+- En las migraciones heterogéneas, DMS Schema Conversion evalúa y convierte el esquema; las reglas de transformación ajustan nombres y tipos de datos.
+- La tarea migra datos: las claves ajenas y los disparadores se desactivan durante la carga y se restablecen en el corte.
+- La validación fila a fila y la métrica `CDCLatencyTarget` indican cuándo es seguro hacer el corte.
 
-## 15. Preguntas de autoevaluación
+## 12. Preguntas de autoevaluación
 
 1. Una tarea de DMS en modo carga completa + CDC termina la carga, pero no replica ningún cambio posterior. ¿Qué parámetros del origen revisarías?
-2. ¿Por qué hay que desactivar los disparadores del destino mientras la tarea está en CDC?
+
+    ??? success "Solución"
+
+        Que el registro binario esté activo (copias de seguridad automáticas en RDS), que el grupo de parámetros tenga `binlog_format = ROW` y `binlog_row_image = FULL` y se haya reiniciado la instancia, que la retención del binlog sea suficiente y que el usuario de DMS tenga `REPLICATION CLIENT` y `REPLICATION SLAVE`.
+
+2. ¿Por qué hay que retirar las claves ajenas del destino antes de iniciar la carga completa?
+
+    ??? success "Solución"
+
+        Porque DMS carga las tablas en paralelo y sin un orden garantizado: una fila hija puede llegar antes que la fila padre, y la clave ajena la rechazaría.
+
 3. ¿Qué métrica de CloudWatch consultarías para decidir el momento del corte y qué valor esperarías?
-4. Una empresa quiere migrar SQL Server a Aurora PostgreSQL. Describe las dos fases del proceso y el servicio que usarías en cada una.
+
+    ??? success "Solución"
+
+        `CDCLatencyTarget`, que debe estar próxima a cero, junto con `CDCIncomingChanges` a cero.
+
+4. Una columna `TINYINT(1)` de MySQL se convierte en `BOOLEAN` en PostgreSQL. ¿Qué problema puede causar en la validación y cómo lo evitarías con DMS Schema Conversion?
+
+    ??? success "Solución"
+
+        La validación compara los valores del origen (0 y 1) con los del destino (`false` y `true`) y los marca como diferentes. Se evita con una regla de transformación `change-data-type` que convierta la columna a `SMALLINT`.
+
+---
+
+## Para saber más
+
+??? info "MySQL autogestionado como origen (local o en EC2)"
+
+    Parámetros en `my.cnf`:
+
+    | Parámetro | Valor requerido |
+    |---|---|
+    | `server_id` | 1 o mayor |
+    | `log-bin` | Ruta del registro binario (activa el *binlog*) |
+    | `binlog_format` | `ROW` |
+    | `binlog_row_image` | `FULL` |
+    | `binlog_expire_logs_seconds` | 86400 (1 día) o más, en MySQL 8.0 y posteriores |
+    | `binlog_checksum` | `NONE`, solo con versiones de DMS 3.4.7 o anteriores |
+    | `log_slave_updates` | `TRUE`, si el origen es una réplica de lectura |
+
+    ```ini
+    [mysqld]
+    server_id                  = 1
+    log-bin                    = /var/log/mysql/mysql-bin
+    binlog_format              = ROW
+    binlog_row_image           = FULL
+    binlog_expire_logs_seconds = 86400
+    ```
+
+??? info "Limitaciones del CDC con MySQL"
+
+    - **DDL durante el CDC:** se replican `CREATE TABLE`, `ADD COLUMN`, `DROP COLUMN`, cambios de tipo y renombrado de columnas. **No** se replican `DROP TABLE` ni `RENAME TABLE`.
+    - **Columnas generadas** (`VIRTUAL`, `GENERATED ALWAYS`): sus cambios no se capturan.
+    - **LOB:** si la tarea no incluye LOB, no se migran las columnas `MEDIUMTEXT`, `LONGTEXT`, `MEDIUMBLOB` ni `LONGBLOB`.
+    - **Tablas sin clave primaria:** DMS necesita identificar cada fila para aplicar actualizaciones y borrados. Conviene añadir una clave primaria antes de migrar.
+    - **Ficheros binlog muy grandes** (más de 4 GB) pueden hacer fallar la tarea.
+
+??? info "Evaluación previa a la migración"
+
+    Las **evaluaciones previas a la migración** (*premigration assessments*) analizan la tarea antes de ejecutarla y avisan de problemas: tipos de datos no admitidos, tablas sin clave primaria, LOB o parámetros de CDC incorrectos. Sus resultados se guardan en S3.
+
+??? info "Versión del motor y DMS Serverless"
+
+    A noviembre de 2026, la versión por defecto del motor de DMS es la 3.5.4 y la más reciente es la 3.6.1; la versión determina los motores y funciones disponibles.
+
+    En lugar de una instancia de replicación, se configura un mínimo y un máximo de **DCU** (*DMS Capacity Units*; 1 DCU = 2 GB de RAM), de 1 a 384. DMS aprovisiona la capacidad, la escala según la carga y factura por hora y DCU consumida.
+
+??? info "Pares de motores de DMS Schema Conversion"
+
+    | Origen | Destinos admitidos |
+    |---|---|
+    | Oracle | Aurora/RDS PostgreSQL, Aurora/RDS MySQL, Amazon Redshift |
+    | SQL Server | Aurora/RDS PostgreSQL, Aurora/RDS MySQL |
+    | PostgreSQL | Aurora/RDS MySQL |
+    | MySQL | Aurora/RDS PostgreSQL |
+    | IBM Db2 (LUW y z/OS) | Aurora/RDS PostgreSQL |
+    | SAP ASE | Aurora/RDS PostgreSQL |
+
+    Para algunos orígenes (Oracle, SQL Server, Db2, SAP ASE hacia PostgreSQL) ofrece además conversión asistida por **IA generativa** para los objetos que las reglas no convierten.
+
+??? info "Migraciones homogéneas de DMS"
+
+    Para migraciones entre el **mismo motor** hacia Amazon RDS o Aurora (MySQL, PostgreSQL, MongoDB), DMS ofrece las **migraciones de datos homogéneas**, que usan las **herramientas nativas** del motor en un entorno sin servidor.
+
+    - Admiten carga completa, replicación continua y ambas, y migran también funciones y procedimientos.
+    - No incluyen validación de datos ni admiten reglas de transformación.
+    - Se pagan por hora mientras dura la migración.
+
+    | Necesidad en una migración MySQL → RDS for MySQL | Opción |
+    |---|---|
+    | Control fino de tablas, transformaciones y validación | Tarea de DMS clásica (instancia o Serverless) |
+    | Migrar todo, incluidos procedimientos, sin gestionar capacidad | Migración homogénea de DMS |
+    | Sin DMS | Volcado inicial + replicación nativa (documento 6.1) |
+
+??? info "Replicación bidireccional con DMS"
+
+    DMS puede mantener sincronizadas dos bases de datos en ambos sentidos con **dos tareas**, una de A a B y otra de B a A, cada una con la **prevención de bucles** activada en sus ajustes:
+
+    ```json
+    "LoopbackPreventionSettings": {
+      "EnableLoopbackPrevention": true,
+      "SourceSchema": "LOOP-DATA",
+      "TargetSchema": "loop-data"
+    }
+    ```
+
+    La tarea opuesta intercambia los dos esquemas. Se admite con Oracle, SQL Server, MySQL, PostgreSQL y Aurora. Limitaciones:
+
+    - No es una solución multimaestro: **no detecta ni resuelve conflictos**. Cada dato debe modificarse en un solo extremo, y la validación debe activarse en ambas tareas.
+    - Solo evita los bucles de las sentencias DML; el DDL debe filtrarse en una de las tareas.
+    - No admite la aplicación por lotes (`BatchApplyEnabled` a `false`).
 
 ---
 
@@ -364,8 +476,15 @@ En un entorno real, en lugar de escribir la contraseña en el comando, el punto 
 
 - AWS. *What is AWS Database Migration Service?* <https://docs.aws.amazon.com/dms/latest/userguide/Welcome.html>
 - AWS. *Using a MySQL-compatible database as a source for AWS DMS*. <https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Source.MySQL.html>
-- AWS. *AWS DMS Serverless components*. <https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Serverless.Components.html>
+- AWS. *Sources for AWS DMS* (incluye las versiones admitidas por DMS Schema Conversion). <https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Introduction.Sources.html>
 - AWS. *Converting database schemas using DMS Schema Conversion*. <https://docs.aws.amazon.com/dms/latest/userguide/CHAP_SchemaConversion.html>
+- AWS. *Prerequisites for DMS Schema Conversion*. <https://docs.aws.amazon.com/dms/latest/userguide/set-up.html>
+- AWS. *Transformation rules in DMS Schema Conversion*. <https://docs.aws.amazon.com/dms/latest/userguide/schema-conversion-transformation-rules.html>
+- AWS. *Saving and applying your converted code in DMS Schema Conversion*. <https://docs.aws.amazon.com/dms/latest/userguide/schema-conversion-save-apply.html>
+- AWS. *Setting up a network for DMS Schema Conversion*. <https://docs.aws.amazon.com/dms/latest/userguide/instance-profiles-network.html>
+- AWS. *Working with AWS DMS tasks: bidirectional replication*. <https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Task.CDC.html>
+- AWS. *AWS DMS Serverless components*. <https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Serverless.Components.html>
 - AWS. *Migrating databases to their Amazon RDS equivalents with AWS DMS* (migraciones homogéneas). <https://docs.aws.amazon.com/dms/latest/userguide/data-migrations.html>
 - AWS. *AWS DMS release notes*. <https://docs.aws.amazon.com/dms/latest/userguide/CHAP_ReleaseNotes.html>
 - AWS. *AWS Database Migration Service pricing*. <https://aws.amazon.com/dms/pricing/>
+- AWS. *MySQL on Amazon RDS versions* (fin del soporte estándar de MySQL 8.0). <https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/MySQL.Concepts.VersionMgmt.html>
