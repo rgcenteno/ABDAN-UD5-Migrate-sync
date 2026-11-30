@@ -56,7 +56,7 @@ El flujo numerado en la figura es el siguiente:
 
 La mayoría de las transferencias necesitan un único agente. Para conjuntos con millones de ficheros se pueden asignar hasta cuatro agentes a una ubicación, o dividir el trabajo en varias tareas paralelas. Varios agentes **no** proporcionan alta disponibilidad: todos deben estar en línea para que la tarea arranque.
 
-> **En el Learner Lab** se trabajará con transferencias entre servicios de AWS (EFS → S3), que no requieren agente.
+> **En el Learner Lab** se trabajará con transferencias entre servicios de AWS (EFS → S3), que no requieren agente, en la [práctica corta de DataSync](practica-datasync-efs-s3.md).
 
 ### 3.2. Tipos de ubicación
 
@@ -100,7 +100,7 @@ Cada ejecución pasa por las fases **Lanzamiento → Preparación → Transferen
 
 ## 6. Ejemplo: de Amazon EFS a Amazon S3
 
-Este ejemplo reproduce el escenario de la práctica corta. Requiere un sistema de ficheros EFS con un destino de montaje, un *bucket* S3 y un rol con permisos sobre el *bucket* (en el Learner Lab, `LabRole`).
+Este ejemplo reproduce el escenario de la [práctica corta](practica-datasync-efs-s3.md). Requiere un sistema de ficheros EFS con un destino de montaje, un *bucket* S3 y un rol con permisos sobre el *bucket* (en el Learner Lab, `LabRole`).
 
 === "Consola AWS"
 

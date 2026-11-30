@@ -78,4 +78,5 @@ nav:
   - Seguridad, monitorización y auditoría: "07-seguridad-monitorizacion-auditoria.md"
 
   - Prácticas:
+      - "Práctica corta: de EFS a S3 con DataSync": "practica-datasync-efs-s3.md"
       - "[EVALUABLE] Migración de MySQL a Aurora PostgreSQL con DMS": "practica-migracion-dms-aurora.md"
