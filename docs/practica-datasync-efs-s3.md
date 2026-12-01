@@ -1,7 +1,8 @@
 # Práctica corta: de Amazon EFS a Amazon S3 con `aws s3 sync` y AWS DataSync
 
 - **Plataforma:** AWS Academy Learner Lab (`us-east-1`)
-- **Duración estimada:** 50 minutos
+- **Duración estimada:** 55 minutos
+- **Red:** VPC `vpc-abdan`, desplegada con la plantilla `vpc-abdan.yaml` que proporciona el profesorado
 - **Relación con los apuntes:** [Amazon S3 como destino de datos](02-amazon-s3-destino-datos.md) y [AWS DataSync](03-aws-datasync.md)
 
 ## 1. Planteamiento
@@ -19,24 +20,53 @@ En ambos casos se comprobará que la segunda ejecución es **incremental** (solo
 
 Todos los recursos se llaman `$username-abdan-<recurso>`, donde `$username` es la primera letra del nombre, la primera del primer apellido y el segundo apellido completo, en minúsculas y sin tildes (por ejemplo, `rgcenteno-abdan-efs`).
 
-## 2. Preparación (15 minutos)
+## 2. Preparación (20 minutos)
 
-### Paso 1. Grupo de seguridad
+### Paso 0. Red de la práctica
 
-En **EC2 → Grupos de seguridad → Crear grupo de seguridad**, en la VPC predeterminada, cree `$username-abdan-sg` con estas reglas de entrada:
+Despliegue la plantilla `vpc-abdan.yaml` en **CloudFormation → Pilas → Crear pila → Con recursos nuevos**, cargando el fichero, con el nombre de pila `$username-abdan-vpc`. En **Parámetros**, cambie `CrearNatGateway` a **`false`** y deje el resto con su valor predeterminado.
 
-| Tipo | Puerto | Origen                                                                                         | Para qué                                  |
-| ---- | ------ | ---------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| SSH  | 22     | Mi IP. *Puede ponerse 0.0.0.0/24 si vamos a parar o eliminar la instacia cuando no la usemos.* | Conectarse a la instancia                 |
-| NFS  | 2049   | El propio grupo `$username-abdan-sg`                                                           | Que la instancia y DataSync monten el EFS |
+!!! info "¿Por qué sin NAT Gateway?"
+    Un NAT Gateway permite que los recursos de las subredes privadas abran conexiones hacia Internet. En esta práctica no hace falta: la instancia está en la subred pública, los destinos de montaje del EFS solo reciben conexiones y DataSync escribe en S3 desde el propio servicio. Además, un NAT Gateway se factura por hora mientras existe, aunque termine la sesión del Learner Lab. Si otra práctica lo necesita, basta con **actualizar la pila** con `CrearNatGateway = true`.
 
-> Para añadir la regla NFS con el propio grupo como origen, cree primero el grupo con la regla SSH y después edite las reglas de entrada.
+Cuando la pila esté en **CREATE_COMPLETE**, la VPC `vpc-abdan` (`10.0.0.0/16`) tendrá estas subredes:
+
+| Subred | CIDR | Zona de disponibilidad | Tipo | Uso en la práctica |
+| --- | --- | --- | --- | --- |
+| `PublicSubnet` | `10.0.1.0/24` | Primera zona (normalmente `us-east-1a`) | Pública | Instancia EC2 |
+| `PrivateSubnet` | `10.0.2.0/24` | Primera zona | Privada | Destino de montaje del EFS e interfaces de DataSync |
+| `PrivateSubnet2` | `10.0.3.0/24` | Segunda zona | Privada | Destino de montaje del EFS |
+| `PrivateSubnet3` | `10.0.4.0/24` | Tercera zona | Privada | Destino de montaje del EFS |
+
+Compruebe en **VPC → Subredes** la zona de disponibilidad real de cada subred: la necesitará en los pasos 2 y 8.
+
+### Paso 1. Grupos de seguridad
+
+Cada elemento tendrá su propio grupo de seguridad, con solo el tráfico que necesita. Así, el EFS no queda abierto a cualquier recurso de `vpc-abdan`, y cada regla indica con claridad quién puede montar el sistema de ficheros.
+
+En **EC2 → Grupos de seguridad → Crear grupo de seguridad**, en la VPC `vpc-abdan`, cree estos tres grupos **en este orden**, porque el último hace referencia a los dos primeros:
+
+| Grupo | Se asigna a | Reglas de entrada |
+| --- | --- | --- |
+| `$username-abdan-ec2-sg` | La instancia EC2 | SSH (22) desde Mi IP. *Puede ponerse 0.0.0.0/0 si vamos a parar o eliminar la instancia cuando no la usemos.* |
+| `$username-abdan-datasync-sg` | Las interfaces de red de DataSync | Ninguna: DataSync solo inicia conexiones hacia el EFS |
+| `$username-abdan-efs-sg` | Los destinos de montaje del EFS | NFS (2049) desde `$username-abdan-ec2-sg` y NFS (2049) desde `$username-abdan-datasync-sg` |
+
+Las reglas de salida se dejan con el valor predeterminado (todo el tráfico permitido). Las reglas de entrada del EFS no usan direcciones IP sino **grupos de seguridad** como origen: cualquier recurso que lleve uno de esos grupos podrá montar el EFS, y ninguno más.
 
 ### Paso 2. Sistema de ficheros EFS
 
 1. **EFS → Sistemas de archivos → Crear sistema de archivos → Personalizar** (*Customize*).
 2. **Nombre**: `$username-abdan-efs`. Mantenga el tipo **Regional** y el cifrado activado.
-3. En **Acceso a la red**, deje la VPC predeterminada y, en **cada** destino de montaje, sustituya el grupo de seguridad `default` por `$username-abdan-sg`.
+3. En **Acceso a la red**, elija la VPC `vpc-abdan`. La consola propone un destino de montaje por zona de disponibilidad. Configure los tres así, quitando el grupo `default`:
+
+    | Zona de disponibilidad | ID de subred | Grupo de seguridad |
+    | --- | --- | --- |
+    | La de `PrivateSubnet` | `PrivateSubnet` (no `PublicSubnet`, que está en la misma zona) | `$username-abdan-efs-sg` |
+    | La de `PrivateSubnet2` | `PrivateSubnet2` | `$username-abdan-efs-sg` |
+    | La de `PrivateSubnet3` | `PrivateSubnet3` | `$username-abdan-efs-sg` |
+
+    Los destinos de montaje van en las subredes privadas: el sistema de ficheros no necesita ser accesible desde Internet, solo desde dentro de la VPC.
 4. Cree el sistema de archivos y espere a que los destinos de montaje estén **Disponibles**. Anote el identificador `fs-…`.
 
 ### Paso 3. Bucket S3
@@ -52,11 +82,11 @@ En **EC2 → Lanzar instancia**, cree `$username-abdan-ec2`:
 | AMI                                               | Amazon Linux 2023                                                 |
 | Tipo                                              | `t3.micro`                                                        |
 | Par de claves                                     | `vockey`                                                          |
-| Red                                               | VPC predeterminada, cualquier subred pública, IP pública activada |
-| Grupo de seguridad                                | `$username-abdan-sg`                                              |
+| Red                                               | VPC `vpc-abdan`, subred `PublicSubnet`, **Asignar automáticamente la IP pública**: Habilitar |
+| Grupo de seguridad                                | `$username-abdan-ec2-sg`                                          |
 | Perfil de instancia de IAM (*Detalles avanzados*) | `LabInstanceProfile`                                              |
 
-Cuando esté en ejecución, conéctese con **Conectar → EC2 Instance Connect**.
+Cuando esté en ejecución, conéctese con **Conectar → EC2 Instance Connect**. La instancia está en la subred pública para poder conectarse a ella; desde allí monta el EFS a través del destino de montaje de su zona, en `PrivateSubnet`.
 
 ### Paso 5. Montar el EFS y crear los datos
 
@@ -113,10 +143,10 @@ La segunda ejecución solo debe copiar **2 ficheros**. Guarde la salida de este 
 1. **DataSync → Transferencia de datos → Ubicaciones → Crear ubicación** (*Create location*).
 2. **Tipo de ubicación**: **Sistema de archivos de Amazon EFS**.
 3. **Sistema de archivos**: `$username-abdan-efs`. **Punto de montaje**: `/datos`.
-4. **Subred**: la de la zona de disponibilidad donde está la instancia. **Grupos de seguridad**: `$username-abdan-sg`.
+4. **Subred**: `PrivateSubnet`. **Grupos de seguridad**: `$username-abdan-datasync-sg`.
 5. Pulse **Crear ubicación**.
 
-DataSync crea interfaces de red en esa subred y, gracias a la regla NFS del grupo de seguridad, puede montar el EFS igual que la instancia.
+DataSync crea interfaces de red en `PrivateSubnet` con el grupo `$username-abdan-datasync-sg`. La subred debe estar en `vpc-abdan` y en la misma zona de disponibilidad que algún destino de montaje del EFS; `PrivateSubnet` cumple ambas condiciones. Como el grupo del EFS admite NFS desde ese grupo, DataSync puede montar el EFS igual que la instancia.
 
 ### Paso 9. Ubicación de destino (S3)
 
@@ -174,7 +204,8 @@ echo "factura;101;$(date +%F)" | sudo tee /mnt/efs/datos/facturas/factura-101.cs
 2. **EFS:** elimine `$username-abdan-efs`.
 3. **EC2:** termine `$username-abdan-ec2`.
 4. **S3:** vacíe y elimine el bucket.
-5. **Grupo de seguridad:** elimine `$username-abdan-sg` cuando ya no lo usen el EFS ni la instancia.
+5. **Grupos de seguridad:** elimine primero `$username-abdan-efs-sg`, que hace referencia a los otros dos, y después `$username-abdan-ec2-sg` y `$username-abdan-datasync-sg`. Un grupo no puede eliminarse mientras lo use algún recurso o lo referencie otro grupo.
+6. **Red:** elimine la pila `$username-abdan-vpc` en CloudFormation. Debe ser lo último: la pila no puede borrar la VPC mientras contenga grupos de seguridad u otros recursos creados fuera de ella.
 
 ## 6. Entrega
 
