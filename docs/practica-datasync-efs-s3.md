@@ -25,10 +25,10 @@ Todos los recursos se llaman `$username-abdan-<recurso>`, donde `$username` es l
 
 En **EC2 → Grupos de seguridad → Crear grupo de seguridad**, en la VPC predeterminada, cree `$username-abdan-sg` con estas reglas de entrada:
 
-| Tipo | Puerto | Origen | Para qué |
-| --- | --- | --- | --- |
-| SSH | 22 | Mi IP | Conectarse a la instancia |
-| NFS | 2049 | El propio grupo `$username-abdan-sg` | Que la instancia y DataSync monten el EFS |
+| Tipo | Puerto | Origen                                                                                         | Para qué                                  |
+| ---- | ------ | ---------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| SSH  | 22     | Mi IP. *Puede ponerse 0.0.0.0/24 si vamos a parar o eliminar la instacia cuando no la usemos.* | Conectarse a la instancia                 |
+| NFS  | 2049   | El propio grupo `$username-abdan-sg`                                                           | Que la instancia y DataSync monten el EFS |
 
 > Para añadir la regla NFS con el propio grupo como origen, cree primero el grupo con la regla SSH y después edite las reglas de entrada.
 
@@ -47,14 +47,14 @@ En **S3 → Crear bucket**, cree `$username-abdan-copia-<id-cuenta>` con los val
 
 En **EC2 → Lanzar instancia**, cree `$username-abdan-ec2`:
 
-| Parámetro | Valor |
-| --- | --- |
-| AMI | Amazon Linux 2023 |
-| Tipo | `t3.micro` |
-| Par de claves | `vockey` |
-| Red | VPC predeterminada, cualquier subred pública, IP pública activada |
-| Grupo de seguridad | `$username-abdan-sg` |
-| Perfil de instancia de IAM (*Detalles avanzados*) | `LabInstanceProfile` |
+| Parámetro                                         | Valor                                                             |
+| ------------------------------------------------- | ----------------------------------------------------------------- |
+| AMI                                               | Amazon Linux 2023                                                 |
+| Tipo                                              | `t3.micro`                                                        |
+| Par de claves                                     | `vockey`                                                          |
+| Red                                               | VPC predeterminada, cualquier subred pública, IP pública activada |
+| Grupo de seguridad                                | `$username-abdan-sg`                                              |
+| Perfil de instancia de IAM (*Detalles avanzados*) | `LabInstanceProfile`                                              |
 
 Cuando esté en ejecución, conéctese con **Conectar → EC2 Instance Connect**.
 
@@ -130,15 +130,15 @@ DataSync crea interfaces de red en esa subred y, gracias a la regla NFS del grup
 1. **Tareas → Crear tarea** (*Create task*). Origen: **Elegir una ubicación existente** → la ubicación EFS. Destino: la ubicación S3.
 2. En **Configurar ajustes**:
 
-| Opción | Valor |
-| --- | --- |
-| Nombre de la tarea | `$username-abdan-efs-a-s3` |
-| Modo de la tarea | Básico |
-| Verificación | Verificar solo los datos transferidos |
+| Opción                | Valor                                      |
+| --------------------- | ------------------------------------------ |
+| Nombre de la tarea    | `$username-abdan-efs-a-s3`                 |
+| Modo de la tarea      | Básico                                     |
+| Verificación          | Verificar solo los datos transferidos      |
 | Modo de transferencia | Transferir solo los datos que han cambiado |
-| Exclusiones | `*.tmp` |
-| Programación | Sin programar (se ejecutará manualmente) |
-| Registro de tareas | Crear un grupo de registros de CloudWatch |
+| Exclusiones           | `*.tmp`                                    |
+| Programación          | Sin programar (se ejecutará manualmente)   |
+| Registro de tareas    | Crear un grupo de registros de CloudWatch  |
 
 3. Revise y pulse **Crear tarea**.
 
@@ -182,9 +182,9 @@ Un documento PDF breve con:
 
 1. Capturas de la salida del paso 7 y de las dos ejecuciones de DataSync (pasos 11 y 12), donde se vean los ficheros transferidos y el resultado de la verificación.
 2. La respuesta a estas preguntas:
-    - ¿Qué diferencias has observado entre `aws s3 sync` y DataSync en cuanto a preparación, verificación e información de cada ejecución?
-    - ¿Por qué la tarea de DataSync no ha necesitado un agente?
-    - Si la tarea se programase cada noche y cambiasen 20 GB diarios, ¿cuál sería el coste mensual aproximado de DataSync en modo básico? Usa el precio de los apuntes.
+   - ¿Qué diferencias has observado entre `aws s3 sync` y DataSync en cuanto a preparación, verificación e información de cada ejecución?
+   - ¿Por qué la tarea de DataSync no ha necesitado un agente?
+   - Si la tarea se programase cada noche y cambiasen 20 GB diarios, ¿cuál sería el coste mensual aproximado de DataSync en modo básico? Usa el precio de los apuntes.
 
 ## Referencias
 
