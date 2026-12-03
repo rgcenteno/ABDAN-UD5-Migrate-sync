@@ -1,0 +1,2099 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://rgcenteno.github.io/ABDAN-UD5-Migrate-sync/06b-aws-dms/">
+      
+      
+        <link rel="prev" href="../06a-migracion-bases-datos/">
+      
+      
+        <link rel="next" href="../07-seguridad-monitorizacion-auditoria/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>AWS Database Migration Service (DMS) - UD5. Transferencia, sincronización y migración de datos</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#ud5-62-aws-database-migration-service-dms" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="UD5. Transferencia, sincronización y migración de datos" class="md-header__button md-logo" aria-label="UD5. Transferencia, sincronización y migración de datos" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            UD5. Transferencia, sincronización y migración de datos
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              AWS Database Migration Service (DMS)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Cambiar a modo oscuro"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Cambiar a modo oscuro" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Cambiar a modo claro"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Cambiar a modo claro" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="UD5. Transferencia, sincronización y migración de datos" class="md-nav__button md-logo" aria-label="UD5. Transferencia, sincronización y migración de datos" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    UD5. Transferencia, sincronización y migración de datos
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inicio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fundamentos
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Fundamentos
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../01-fundamentos-migracion-datos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fundamentos de la migración de datos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Transferencia de ficheros y objetos
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Transferencia de ficheros y objetos
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../02-amazon-s3-destino-datos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Amazon S3 como destino de datos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../03-aws-datasync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AWS DataSync
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../04-aws-transfer-family/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AWS Transfer Family
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../05-transferencia-fuera-de-linea/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Transferencia fuera de línea
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migración de bases de datos
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Migración de bases de datos
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../06a-migracion-bases-datos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Técnicas y planificación
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AWS Database Migration Service (DMS)
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AWS Database Migration Service (DMS)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-introduccion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Introducción
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Introducción">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#objetivos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Objetivos
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-arquitectura" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Arquitectura
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-componentes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Componentes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-tipos-de-tarea" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Tipos de tarea
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-preparacion-del-origen-para-cdc-amazon-rds-for-mysql" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Preparación del origen para CDC (Amazon RDS for MySQL)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-conversion-del-esquema-con-dms-schema-conversion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Conversión del esquema con DMS Schema Conversion
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. Conversión del esquema con DMS Schema Conversion">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#61-elementos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.1. Elementos
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#62-proceso" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.2. Proceso
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#63-reglas-de-transformacion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.3. Reglas de transformación
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#64-creacion-del-proyecto-y-conversion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.4. Creación del proyecto y conversión
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-que-migra-la-tarea-de-dms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Qué migra la tarea de DMS
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-configuracion-de-la-tarea" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Configuración de la tarea
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="8. Configuración de la tarea">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#81-mapeo-de-tablas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8.1. Mapeo de tablas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#82-ajustes-principales" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8.2. Ajustes principales
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#83-creacion-de-la-instancia-los-puntos-de-enlace-y-la-tarea" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8.3. Creación de la instancia, los puntos de enlace y la tarea
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-validacion-y-monitorizacion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Validación y monitorización
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-costes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Costes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-ideas-clave" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. Ideas clave
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-preguntas-de-autoevaluacion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. Preguntas de autoevaluación
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#para-saber-mas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Para saber más
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#referencias" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Referencias
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../07-seguridad-monitorizacion-auditoria/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Seguridad, monitorización y auditoría
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Prácticas
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Prácticas
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../practica-datasync-efs-s3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Práctica corta: de EFS a S3 con DataSync
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../practica-migracion-dms-aurora/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    [EVALUABLE] Migración de MySQL a Aurora PostgreSQL con DMS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-introduccion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Introducción
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Introducción">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#objetivos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Objetivos
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-arquitectura" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Arquitectura
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-componentes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Componentes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-tipos-de-tarea" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Tipos de tarea
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-preparacion-del-origen-para-cdc-amazon-rds-for-mysql" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Preparación del origen para CDC (Amazon RDS for MySQL)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-conversion-del-esquema-con-dms-schema-conversion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Conversión del esquema con DMS Schema Conversion
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. Conversión del esquema con DMS Schema Conversion">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#61-elementos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.1. Elementos
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#62-proceso" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.2. Proceso
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#63-reglas-de-transformacion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.3. Reglas de transformación
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#64-creacion-del-proyecto-y-conversion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.4. Creación del proyecto y conversión
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-que-migra-la-tarea-de-dms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Qué migra la tarea de DMS
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-configuracion-de-la-tarea" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Configuración de la tarea
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="8. Configuración de la tarea">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#81-mapeo-de-tablas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8.1. Mapeo de tablas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#82-ajustes-principales" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8.2. Ajustes principales
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#83-creacion-de-la-instancia-los-puntos-de-enlace-y-la-tarea" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8.3. Creación de la instancia, los puntos de enlace y la tarea
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-validacion-y-monitorizacion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Validación y monitorización
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-costes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Costes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-ideas-clave" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. Ideas clave
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-preguntas-de-autoevaluacion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. Preguntas de autoevaluación
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#para-saber-mas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Para saber más
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#referencias" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Referencias
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="ud5-62-aws-database-migration-service-dms">UD5 · 6.2. AWS Database Migration Service (DMS)<a class="headerlink" href="#ud5-62-aws-database-migration-service-dms" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p><strong>Módulo:</strong> 5162 · Administración de bases de datos y almacenamiento en la nube
+<strong>Unidad didáctica:</strong> UD5 · Transferencia, sincronización y migración de datos
+<strong>Temporalización:</strong> semana 2 · sesión 10 (práctica evaluable en las sesiones 11 a 15)
+<strong>Resultados de aprendizaje:</strong> RA5 (criterios a, b, c, e, f, g, h) · RA4 (criterio e) · RA6 (criterios e, g)</p>
+</blockquote>
+<hr />
+<h2 id="1-introduccion">1. Introducción<a class="headerlink" href="#1-introduccion" title="Permanent link">&para;</a></h2>
+<p><strong>AWS Database Migration Service (DMS)</strong> es un servicio gestionado para migrar bases de datos a AWS y replicar datos entre ellas mientras el origen <strong>sigue en servicio</strong>. Reúne dos funciones complementarias:</p>
+<ul>
+<li><strong>Migración de datos:</strong> una tarea copia las filas existentes y, opcionalmente, replica los cambios posteriores.</li>
+<li><strong>DMS Schema Conversion:</strong> en las migraciones <strong>heterogéneas</strong> (por ejemplo, MySQL → Aurora PostgreSQL), convierte antes el esquema al motor de destino.</li>
+</ul>
+<h3 id="objetivos">Objetivos<a class="headerlink" href="#objetivos" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Identificar los componentes y los tipos de tarea de DMS.</li>
+<li>Preparar una base de datos MySQL como origen de CDC.</li>
+<li>Convertir un esquema con DMS Schema Conversion y personalizarlo con reglas de transformación.</li>
+<li>Configurar, validar y supervisar una tarea de migración.</li>
+</ul>
+<hr />
+<h2 id="2-arquitectura">2. Arquitectura<a class="headerlink" href="#2-arquitectura" title="Permanent link">&para;</a></h2>
+<p><img alt="Arquitectura de una migración con AWS DMS" src="../img/ud5-06-dms-arquitectura.png" /></p>
+<p><em>Figura 1. Migración de MySQL local a Amazon RDS for MySQL. La instancia de replicación lee el origen a través de la VPN y escribe en el destino; las credenciales están en Secrets Manager y la tarea se supervisa con CloudWatch.</em></p>
+<p>La instancia de replicación se despliega en una <strong>subred privada</strong> de la VPC y necesita conectividad con el origen y con el destino. Cuando el origen está en un centro de datos local, la conexión se hace mediante VPN o AWS Direct Connect.</p>
+<hr />
+<h2 id="3-componentes">3. Componentes<a class="headerlink" href="#3-componentes" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Componente</th>
+<th>Descripción</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Instancia de replicación</strong></td>
+<td>Instancia EC2 gestionada por AWS que ejecuta las tareas. Se elige la clase (por ejemplo, <code>dms.t3.medium</code>), el almacenamiento, la versión del motor de DMS y si es Multi-AZ. Como alternativa, <strong>DMS Serverless</strong> aprovisiona y escala la capacidad automáticamente.</td>
+</tr>
+<tr>
+<td><strong>Punto de enlace de origen</strong> (<em>source endpoint</em>)</td>
+<td>Datos de conexión a la base de datos de origen: motor, servidor, puerto, usuario y modo SSL.</td>
+</tr>
+<tr>
+<td><strong>Punto de enlace de destino</strong> (<em>target endpoint</em>)</td>
+<td>Igual, para el destino. Puede ser una base de datos, Amazon S3, Amazon Kinesis y otros.</td>
+</tr>
+<tr>
+<td><strong>Tarea de migración</strong> (<em>task</em>)</td>
+<td>Une una instancia, un origen y un destino; define el tipo de migración, qué tablas se migran y cómo.</td>
+</tr>
+</tbody>
+</table>
+<p>Antes de crear una tarea se <strong>prueba la conexión</strong> de cada punto de enlace desde la instancia de replicación; la mayoría de los errores iniciales son de red o de credenciales. DMS necesita además dos roles de servicio con <strong>nombres fijos</strong>, <code>dms-vpc-role</code> y <code>dms-cloudwatch-logs-role</code>, que no pueden crearse en el Learner Lab: por eso la práctica se realiza en la cuenta de empresa.</p>
+<hr />
+<h2 id="4-tipos-de-tarea">4. Tipos de tarea<a class="headerlink" href="#4-tipos-de-tarea" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Tipo</th>
+<th>Qué hace</th>
+<th>Cuándo usarlo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Carga completa</strong> (<em>full load</em>)</td>
+<td>Copia los datos existentes en el momento de iniciar la tarea.</td>
+<td>Migraciones con ventana de parada o copias puntuales.</td>
+</tr>
+<tr>
+<td><strong>Carga completa + CDC</strong></td>
+<td>Copia los datos existentes y después replica los cambios que se producen en el origen.</td>
+<td>Migraciones con mínima inactividad. Es el caso más habitual.</td>
+</tr>
+<tr>
+<td><strong>Solo CDC</strong></td>
+<td>Replica únicamente los cambios a partir de un momento dado.</td>
+<td>Cuando la carga inicial se ha hecho con otra herramienta (por ejemplo, un volcado nativo).</td>
+</tr>
+</tbody>
+</table>
+<p>En una tarea de <strong>carga completa + CDC</strong>, el proceso tiene tres fases:</p>
+<ol>
+<li><strong>Carga completa:</strong> DMS copia cada tabla. Los cambios que se producen mientras tanto se guardan en <strong>caché</strong> en la instancia de replicación.</li>
+<li><strong>Aplicación de los cambios en caché:</strong> al terminar la carga de cada tabla, DMS aplica los cambios acumulados.</li>
+<li><strong>Replicación continua:</strong> DMS lee el registro de transacciones del origen (el <em>binlog</em> en MySQL) y aplica cada cambio en el destino hasta que se detiene la tarea.</li>
+</ol>
+<hr />
+<h2 id="5-preparacion-del-origen-para-cdc-amazon-rds-for-mysql">5. Preparación del origen para CDC (Amazon RDS for MySQL)<a class="headerlink" href="#5-preparacion-del-origen-para-cdc-amazon-rds-for-mysql" title="Permanent link">&para;</a></h2>
+<p>Para capturar cambios, DMS lee el <strong>registro binario</strong> de MySQL. En RDS for MySQL se activa con las <strong>copias de seguridad automáticas</strong> y un <strong>grupo de parámetros</strong> con <code>binlog_format = ROW</code> y <code>binlog_row_image = FULL</code>; además, hay que ampliar la <strong>retención del binlog</strong> y crear un <strong>usuario de migración</strong> con privilegios mínimos.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Consola AWS</label><label for="__tabbed_1_2">AWS CLI</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<ol>
+<li><strong>Aurora and RDS → Grupos de parámetros → Crear grupo de parámetros</strong>. <strong>Familia de grupos de parámetros</strong>: <code>mysql8.4</code>; <strong>Tipo</strong>: <strong>DB Parameter Group</strong>; nombre <code>$username-abdan-mysql84-params</code>.</li>
+<li>Abrir el grupo → <strong>Editar</strong> y establecer <code>binlog_format = ROW</code> y <code>binlog_row_image = full</code>. <strong>Guardar cambios</strong>.</li>
+<li><strong>Bases de datos</strong> → seleccionar la instancia → <strong>Modificar</strong>. En <strong>Configuración adicional</strong>, elegir el grupo <code>$username-abdan-mysql84-params</code> y comprobar que el <strong>periodo de retención de copia de seguridad</strong> es de al menos 1 día. Aplicar <strong>inmediatamente</strong>.</li>
+<li><strong>Acciones → Reiniciar</strong> para que el grupo de parámetros quede en estado <em>in-sync</em>.</li>
+</ol>
+</div>
+<div class="tabbed-block">
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>aws<span class="w"> </span>rds<span class="w"> </span>create-db-parameter-group<span class="w"> </span>--db-parameter-group-name<span class="w"> </span><span class="nv">$username</span>-abdan-mysql84-params<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span>--db-parameter-group-family<span class="w"> </span>mysql8.4<span class="w"> </span>--description<span class="w"> </span><span class="s2">"Origen DMS con CDC"</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>aws<span class="w"> </span>rds<span class="w"> </span>modify-db-parameter-group<span class="w"> </span>--db-parameter-group-name<span class="w"> </span><span class="nv">$username</span>-abdan-mysql84-params<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span>--parameters<span class="w"> </span><span class="s2">"ParameterName=binlog_format,ParameterValue=ROW,ApplyMethod=immediate"</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">                 </span><span class="s2">"ParameterName=binlog_row_image,ParameterValue=full,ApplyMethod=immediate"</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>aws<span class="w"> </span>rds<span class="w"> </span>modify-db-instance<span class="w"> </span>--db-instance-identifier<span class="w"> </span><span class="nv">$username</span>-abdan-mysql<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span>--db-parameter-group-name<span class="w"> </span><span class="nv">$username</span>-abdan-mysql84-params<span class="w"> </span>--backup-retention-period<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span>--apply-immediately
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>aws<span class="w"> </span>rds<span class="w"> </span>reboot-db-instance<span class="w"> </span>--db-instance-identifier<span class="w"> </span><span class="nv">$username</span>-abdan-mysql
+</span></code></pre></div>
+</div>
+</div>
+</div>
+<p>Las sentencias siguientes se ejecutan en el cliente <code>mysql</code>:</p>
+<div class="language-sql highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1">-- Retención del binlog durante 24 horas</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">CALL</span><span class="w"> </span><span class="n">mysql</span><span class="p">.</span><span class="n">rds_set_configuration</span><span class="p">(</span><span class="s1">'binlog retention hours'</span><span class="p">,</span><span class="w"> </span><span class="mi">24</span><span class="p">);</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1">-- Usuario de migración: lectura para la carga completa y replicación para el CDC</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="s1">'dms_user'</span><span class="o">@</span><span class="s1">'%'</span><span class="w"> </span><span class="n">IDENTIFIED</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="s1">'contraseña-segura'</span><span class="w"> </span><span class="n">REQUIRE</span><span class="w"> </span><span class="n">SSL</span><span class="p">;</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="k">GRANT</span><span class="w"> </span><span class="k">SELECT</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">ud5</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="k">TO</span><span class="w"> </span><span class="s1">'dms_user'</span><span class="o">@</span><span class="s1">'%'</span><span class="p">;</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="k">GRANT</span><span class="w"> </span><span class="n">REPLICATION</span><span class="w"> </span><span class="n">CLIENT</span><span class="p">,</span><span class="w"> </span><span class="n">REPLICATION</span><span class="w"> </span><span class="n">SLAVE</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="o">*</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="k">TO</span><span class="w"> </span><span class="s1">'dms_user'</span><span class="o">@</span><span class="s1">'%'</span><span class="p">;</span>
+</span></code></pre></div>
+<p>En PostgreSQL, el equivalente es el parámetro <code>rds.logical_replication = 1</code>.</p>
+<hr />
+<h2 id="6-conversion-del-esquema-con-dms-schema-conversion">6. Conversión del esquema con DMS Schema Conversion<a class="headerlink" href="#6-conversion-del-esquema-con-dms-schema-conversion" title="Permanent link">&para;</a></h2>
+<p>En una migración heterogénea, antes de mover los datos hay que <strong>convertir el esquema y el código</strong> al motor de destino.</p>
+<p><img alt="Migración heterogénea con DMS Schema Conversion" src="../img/ud5-06-conversion-heterogenea.png" /></p>
+<p><em>Figura 2. DMS Schema Conversion convierte el esquema y genera un informe de evaluación; una tarea de DMS carga y replica después los datos.</em></p>
+<p><strong>DMS Schema Conversion</strong> es una función gestionada y gratuita de DMS que usa el motor de <strong>AWS Schema Conversion Tool (SCT)</strong>.</p>
+<h3 id="61-elementos">6.1. Elementos<a class="headerlink" href="#61-elementos" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Elemento</th>
+<th>Función</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Perfil de instancia</strong></td>
+<td>Red y seguridad: VPC, grupo de subredes (al menos dos zonas de disponibilidad) y grupo de seguridad desde el que se conecta a las bases de datos.</td>
+</tr>
+<tr>
+<td><strong>Proveedores de datos</strong></td>
+<td>Conexión al origen y al destino: motor, servidor, puerto, base de datos y modo SSL.</td>
+</tr>
+<tr>
+<td><strong>Secretos de Secrets Manager</strong></td>
+<td>Credenciales de cada base de datos (<code>username</code> y <code>password</code>), con un <strong>rol IAM</strong> que permite a DMS leerlas.</td>
+</tr>
+<tr>
+<td><strong><em>Bucket</em> S3 y rol</strong></td>
+<td>El <em>bucket</em>, con <strong>control de versiones</strong>, guarda los informes de evaluación y los <em>scripts</em> exportados.</td>
+</tr>
+<tr>
+<td><strong>Proyecto de migración</strong></td>
+<td>Reúne el perfil de instancia, los dos proveedores de datos con sus secretos y las <strong>reglas de transformación</strong>.</td>
+</tr>
+</tbody>
+</table>
+<p>Requisitos de las bases de datos: en un origen MySQL, el usuario necesita <code>SELECT</code> y <code>SHOW VIEW</code> sobre <code>*.*</code>; en un destino Aurora o RDS for PostgreSQL, un usuario con el rol <code>rds_superuser</code> (el usuario maestro lo tiene). La lista de orígenes de Schema Conversion nombra MySQL <strong>5.5, 5.6, 5.7 y 8.0</strong>, e indica además que admite todas las versiones de Amazon RDS que DMS acepta como origen, entre ellas RDS for MySQL 8.4.</p>
+<h3 id="62-proceso">6.2. Proceso<a class="headerlink" href="#62-proceso" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Evaluar</strong> (<em>Assess</em>): genera un <strong>informe de evaluación</strong> con lo que se convierte automáticamente y lo que requiere trabajo manual (<em>action items</em>).</li>
+<li><strong>Definir reglas de transformación</strong> que ajustan la conversión.</li>
+<li><strong>Convertir</strong> (<em>Convert</em>) y revisar el código generado.</li>
+<li><strong>Aplicar</strong> (<em>Apply changes</em>) el esquema en el destino, o <strong>guardarlo como SQL</strong> (<em>Save as SQL</em>) en S3.</li>
+</ol>
+<h3 id="63-reglas-de-transformacion">6.3. Reglas de transformación<a class="headerlink" href="#63-reglas-de-transformacion" title="Permanent link">&para;</a></h3>
+<p>Las <strong>reglas de transformación</strong> intervienen en la conversión sin editar el código generado. Se aplican sobre esquemas, tablas o columnas, en el orden en que se añaden:</p>
+<table>
+<thead>
+<tr>
+<th>Acción</th>
+<th>Uso típico</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>convert-lowercase</code> / <code>convert-uppercase</code></td>
+<td>Unificar el uso de mayúsculas y minúsculas en los nombres. En PostgreSQL, un identificador con mayúsculas obliga a usar comillas en todas las consultas.</td>
+</tr>
+<tr>
+<td><code>rename</code>, <code>add-prefix</code>, <code>add-suffix</code>…</td>
+<td>Renombrar esquemas, tablas o columnas.</td>
+</tr>
+<tr>
+<td><code>change-data-type</code></td>
+<td>Forzar un tipo de datos concreto en una columna, con longitud, precisión o escala opcionales.</td>
+</tr>
+</tbody>
+</table>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p">{</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">"rules"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="p">{</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">      </span><span class="nt">"rule-id"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nt">"rule-type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"transformation"</span><span class="p">,</span><span class="w"> </span><span class="nt">"rule-name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"columnas-en-minusculas"</span><span class="p">,</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">      </span><span class="nt">"rule-action"</span><span class="p">:</span><span class="w"> </span><span class="s2">"convert-lowercase"</span><span class="p">,</span><span class="w"> </span><span class="nt">"rule-target"</span><span class="p">:</span><span class="w"> </span><span class="s2">"column"</span><span class="p">,</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">      </span><span class="nt">"object-locator"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"schema-name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ud5"</span><span class="p">,</span><span class="w"> </span><span class="nt">"table-name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"%"</span><span class="p">,</span><span class="w"> </span><span class="nt">"column-name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"%"</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="p">},</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="p">{</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">      </span><span class="nt">"rule-id"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="nt">"rule-type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"transformation"</span><span class="p">,</span><span class="w"> </span><span class="nt">"rule-name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"activo-smallint"</span><span class="p">,</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">      </span><span class="nt">"rule-action"</span><span class="p">:</span><span class="w"> </span><span class="s2">"change-data-type"</span><span class="p">,</span><span class="w"> </span><span class="nt">"rule-target"</span><span class="p">:</span><span class="w"> </span><span class="s2">"column"</span><span class="p">,</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">      </span><span class="nt">"object-locator"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"schema-name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ud5"</span><span class="p">,</span><span class="w"> </span><span class="nt">"table-name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"trabajadores"</span><span class="p">,</span><span class="w"> </span><span class="nt">"column-name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"activo"</span><span class="w"> </span><span class="p">},</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">      </span><span class="nt">"data-type"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SMALLINT"</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">  </span><span class="p">]</span>
+</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>La primera regla pasa a minúsculas las columnas de <code>ud5</code>; la segunda conserva como número una columna <code>TINYINT(1)</code>, para que los valores 0 y 1 coincidan al validar.</p>
+<h3 id="64-creacion-del-proyecto-y-conversion">6.4. Creación del proyecto y conversión<a class="headerlink" href="#64-creacion-del-proyecto-y-conversion" title="Permanent link">&para;</a></h3>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Consola AWS</label><label for="__tabbed_2_2">AWS CLI</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<ol>
+<li><strong>DMS → Perfiles de instancia → Crear perfil de instancia</strong>: VPC, grupo de subredes de DMS (el mismo de la instancia de replicación, apartado 8.3), grupo de seguridad y, en <strong>Configuración de la conversión de esquemas</strong>, el <em>bucket</em> S3 y su rol.</li>
+<li><strong>Proveedores de datos → Crear proveedor de datos</strong>, para el origen (<strong>MySQL</strong>) y el destino (<strong>Amazon Aurora PostgreSQL</strong>): servidor, puerto, base de datos, <strong>Modo SSL</strong> <code>verify-full</code> y certificado.</li>
+<li><strong>Proyectos de migración → Crear proyecto de migración</strong>: perfil de instancia, origen y destino con su <strong>ID de secreto</strong> y su <strong>rol de IAM</strong>, y las <strong>reglas de transformación</strong>.</li>
+<li>En el proyecto, <strong>Conversión de esquemas → Iniciar conversión de esquemas</strong> (<em>Launch schema conversion</em>).</li>
+<li>En el panel del origen, marcar el esquema → <strong>Acciones → Evaluar</strong> y, tras revisar el informe, <strong>Acciones → Convertir</strong>.</li>
+<li>En el panel del destino, marcar el esquema → <strong>Acciones → Aplicar cambios</strong> o <strong>Guardar como SQL</strong>.</li>
+</ol>
+</div>
+<div class="tabbed-block">
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># 1. Perfil de instancia, proveedores de datos y proyecto</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>aws<span class="w"> </span>dms<span class="w"> </span>create-instance-profile<span class="w"> </span>--instance-profile-name<span class="w"> </span><span class="nv">$username</span>-abdan-sc-perfil<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span>--subnet-group-identifier<span class="w"> </span><span class="nv">$username</span>-abdan-dms-subredes<span class="w"> </span>--vpc-security-groups<span class="w"> </span>sg-dms<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span>--no-publicly-accessible<span class="w"> </span>--network-type<span class="w"> </span>IPV4
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>aws<span class="w"> </span>dms<span class="w"> </span>create-data-provider<span class="w"> </span>--data-provider-name<span class="w"> </span><span class="nv">$username</span>-abdan-proveedor-mysql<span class="w"> </span>--engine<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span>--settings<span class="w"> </span><span class="s2">"MySqlSettings={ServerName=&lt;endpoint-mysql&gt;,Port=3306,SslMode=verify-full,CertificateArn=&lt;arn-certificado&gt;}"</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>aws<span class="w"> </span>dms<span class="w"> </span>create-data-provider<span class="w"> </span>--data-provider-name<span class="w"> </span><span class="nv">$username</span>-abdan-proveedor-aurora<span class="w"> </span>--engine<span class="w"> </span>aurora-postgresql<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span>--settings<span class="w"> </span><span class="s2">"PostgreSqlSettings={ServerName=&lt;endpoint-aurora&gt;,Port=5432,DatabaseName=ud5,SslMode=verify-full,CertificateArn=&lt;arn-certificado&gt;}"</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>aws<span class="w"> </span>dms<span class="w"> </span>create-migration-project<span class="w"> </span>--migration-project-name<span class="w"> </span><span class="nv">$username</span>-abdan-sc-proyecto<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">    </span>--instance-profile-identifier<span class="w"> </span>&lt;arn-perfil&gt;<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">    </span>--source-data-provider-descriptors<span class="w"> </span><span class="nv">DataProviderIdentifier</span><span class="o">=</span>&lt;arn-proveedor-mysql&gt;,SecretsManagerSecretId<span class="o">=</span><span class="nv">$username</span>-abdan-sc-origen,SecretsManagerAccessRoleArn<span class="o">=</span>&lt;arn-rol-sc-origen&gt;<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">    </span>--target-data-provider-descriptors<span class="w"> </span><span class="nv">DataProviderIdentifier</span><span class="o">=</span>&lt;arn-proveedor-aurora&gt;,SecretsManagerSecretId<span class="o">=</span><span class="nv">$username</span>-abdan-sc-destino,SecretsManagerAccessRoleArn<span class="o">=</span>&lt;arn-rol-sc-destino&gt;<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">    </span>--schema-conversion-application-attributes<span class="w"> </span><span class="nv">S3BucketPath</span><span class="o">=</span>s3://&lt;bucket&gt;/sc,S3BucketRoleArn<span class="o">=</span>&lt;arn-rol-sc-s3&gt;<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w">    </span>--transformation-rules<span class="w"> </span>file://reglas-conversion.json
+</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a>
+</span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="c1"># 2. Evaluar y convertir el esquema ud5 del origen</span>
+</span><span id="__span-3-17"><a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="nv">ORIGEN</span><span class="o">=</span><span class="s1">'{"rules":[{"rule-type":"selection","rule-id":"1","rule-name":"1","object-locator":{"server-name":"&lt;endpoint-mysql&gt;","schema-name":"ud5"},"rule-action":"explicit"}]}'</span>
+</span><span id="__span-3-18"><a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>aws<span class="w"> </span>dms<span class="w"> </span>start-metadata-model-assessment<span class="w"> </span>--migration-project-identifier<span class="w"> </span>&lt;arn-proyecto&gt;<span class="w"> </span>--selection-rules<span class="w"> </span><span class="s2">"</span><span class="nv">$ORIGEN</span><span class="s2">"</span>
+</span><span id="__span-3-19"><a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a>aws<span class="w"> </span>dms<span class="w"> </span>start-metadata-model-conversion<span class="w"> </span>--migration-project-identifier<span class="w"> </span>&lt;arn-proyecto&gt;<span class="w"> </span>--selection-rules<span class="w"> </span><span class="s2">"</span><span class="nv">$ORIGEN</span><span class="s2">"</span>
+</span><span id="__span-3-20"><a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a>
+</span><span id="__span-3-21"><a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a><span class="c1"># 3. Aplicar el esquema convertido en el destino</span>
+</span><span id="__span-3-22"><a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a><span class="nv">DESTINO</span><span class="o">=</span><span class="s1">'{"rules":[{"rule-type":"selection","rule-id":"1","rule-name":"1","object-locator":{"server-name":"&lt;endpoint-aurora&gt;","schema-name":"ud5"},"rule-action":"explicit"}]}'</span>
+</span><span id="__span-3-23"><a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a>aws<span class="w"> </span>dms<span class="w"> </span>start-metadata-model-export-to-target<span class="w"> </span>--migration-project-identifier<span class="w"> </span>&lt;arn-proyecto&gt;<span class="w"> </span>--selection-rules<span class="w"> </span><span class="s2">"</span><span class="nv">$DESTINO</span><span class="s2">"</span>
+</span></code></pre></div>
+</div>
+</div>
+</div>
+<hr />
+<h2 id="7-que-migra-la-tarea-de-dms">7. Qué migra la tarea de DMS<a class="headerlink" href="#7-que-migra-la-tarea-de-dms" title="Permanent link">&para;</a></h2>
+<p>La tarea de DMS migra <strong>datos</strong>: si crea ella las tablas, solo crea tablas y claves primarias, sin índices secundarios, claves ajenas, código ni usuarios. Por eso, el esquema se crea antes:</p>
+<table>
+<thead>
+<tr>
+<th>Tipo de migración</th>
+<th>Cómo se crea el esquema en el destino</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Homogénea</td>
+<td>Con las herramientas nativas, sin datos: <code>mysqldump --no-data --routines --triggers</code>.</td>
+</tr>
+<tr>
+<td>Heterogénea</td>
+<td>Con DMS Schema Conversion.</td>
+</tr>
+</tbody>
+</table>
+<p>La tarea se ejecuta entonces en modo <code>DO_NOTHING</code> o <code>TRUNCATE_BEFORE_LOAD</code>. Durante la carga y el CDC no deben estar activas en el destino <strong>las claves ajenas</strong> (DMS carga las tablas en paralelo, sin orden garantizado) ni <strong>los disparadores</strong> (se ejecutarían dos veces). Se retiran antes de la tarea y se restablecen en el <strong>corte</strong>, junto con el ajuste de las secuencias.</p>
+<hr />
+<h2 id="8-configuracion-de-la-tarea">8. Configuración de la tarea<a class="headerlink" href="#8-configuracion-de-la-tarea" title="Permanent link">&para;</a></h2>
+<h3 id="81-mapeo-de-tablas">8.1. Mapeo de tablas<a class="headerlink" href="#81-mapeo-de-tablas" title="Permanent link">&para;</a></h3>
+<p>El <strong>mapeo de tablas</strong> (<em>table mappings</em>) es un JSON con reglas de <strong>selección</strong> (qué se migra) y de <strong>transformación</strong> (cambios de nombre). Es independiente de las reglas de DMS Schema Conversion: si el esquema convertido usa minúsculas, la tarea debe aplicar la misma transformación.</p>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">{</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">"rules"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="p">{</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">      </span><span class="nt">"rule-type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"selection"</span><span class="p">,</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">      </span><span class="nt">"rule-id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1"</span><span class="p">,</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">      </span><span class="nt">"rule-name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"incluir-esquema-ud5"</span><span class="p">,</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">      </span><span class="nt">"object-locator"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"schema-name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ud5"</span><span class="p">,</span><span class="w"> </span><span class="nt">"table-name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"%"</span><span class="w"> </span><span class="p">},</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">      </span><span class="nt">"rule-action"</span><span class="p">:</span><span class="w"> </span><span class="s2">"include"</span>
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">    </span><span class="p">},</span>
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">    </span><span class="p">{</span>
+</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">      </span><span class="nt">"rule-type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"transformation"</span><span class="p">,</span>
+</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">      </span><span class="nt">"rule-id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2"</span><span class="p">,</span>
+</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">      </span><span class="nt">"rule-name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"columnas-en-minusculas"</span><span class="p">,</span>
+</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">      </span><span class="nt">"rule-target"</span><span class="p">:</span><span class="w"> </span><span class="s2">"column"</span><span class="p">,</span>
+</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="w">      </span><span class="nt">"object-locator"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"schema-name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ud5"</span><span class="p">,</span><span class="w"> </span><span class="nt">"table-name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"%"</span><span class="p">,</span><span class="w"> </span><span class="nt">"column-name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"%"</span><span class="w"> </span><span class="p">},</span>
+</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="w">      </span><span class="nt">"rule-action"</span><span class="p">:</span><span class="w"> </span><span class="s2">"convert-lowercase"</span>
+</span><span id="__span-4-17"><a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-4-18"><a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a><span class="w">  </span><span class="p">]</span>
+</span><span id="__span-4-19"><a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>No conviene usar <code>%</code> como nombre de esquema: incluiría los esquemas del sistema.</p>
+<h3 id="82-ajustes-principales">8.2. Ajustes principales<a class="headerlink" href="#82-ajustes-principales" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Ajuste</th>
+<th>Opciones</th>
+<th>Recomendación</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Preparación de las tablas de destino</strong></td>
+<td><code>DO_NOTHING</code>, <code>DROP_AND_CREATE</code>, <code>TRUNCATE_BEFORE_LOAD</code></td>
+<td><code>DO_NOTHING</code> o <code>TRUNCATE_BEFORE_LOAD</code> si el esquema se ha creado antes.</td>
+</tr>
+<tr>
+<td><strong>Modo LOB</strong></td>
+<td>No incluir, LOB limitado (tamaño máximo), LOB completo</td>
+<td>LOB limitado si se conoce el tamaño máximo: es mucho más rápido.</td>
+</tr>
+<tr>
+<td><strong>Validación de datos</strong></td>
+<td>Activada o desactivada</td>
+<td>Activada (apartado 9).</td>
+</tr>
+<tr>
+<td><strong>Registro</strong></td>
+<td>Registros de la tarea en CloudWatch Logs</td>
+<td>Activado.</td>
+</tr>
+<tr>
+<td><strong>Detener tras la carga completa</strong></td>
+<td>Detener antes o después de aplicar los cambios en caché</td>
+<td>Útil para crear índices secundarios antes de iniciar el CDC.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="83-creacion-de-la-instancia-los-puntos-de-enlace-y-la-tarea">8.3. Creación de la instancia, los puntos de enlace y la tarea<a class="headerlink" href="#83-creacion-de-la-instancia-los-puntos-de-enlace-y-la-tarea" title="Permanent link">&para;</a></h3>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">Consola AWS</label><label for="__tabbed_3_2">AWS CLI</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<ol>
+<li><strong>DMS → Grupos de subredes → Crear grupo de subredes</strong> con subredes privadas de dos zonas.</li>
+<li><strong>Instancias aprovisionadas → Crear instancia de replicación</strong>: clase, grupo de subredes, grupo de seguridad y <strong>Accesible públicamente</strong> desmarcado.</li>
+<li><strong>Puntos de enlace → Crear punto de enlace</strong> de origen y de destino: motor, servidor, puerto, credenciales, <strong>Modo SSL</strong> y certificado. <strong>Probar la conexión</strong> antes de guardar.</li>
+<li><strong>Tareas de migración de bases de datos → Crear tarea</strong>: <strong>Migrar los datos existentes y replicar los cambios en curso</strong>, modo de preparación, modo LOB, validación y registros de CloudWatch.</li>
+<li>En <strong>Asignaciones de tablas</strong>, elegir el <strong>Editor JSON</strong>, pegar el mapeo y pulsar <strong>Crear tarea</strong>.</li>
+</ol>
+</div>
+<div class="tabbed-block">
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1"># 1. Grupo de subredes e instancia de replicación (subredes privadas)</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>aws<span class="w"> </span>dms<span class="w"> </span>create-replication-subnet-group<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span>--replication-subnet-group-identifier<span class="w"> </span><span class="nv">$username</span>-abdan-dms-subredes<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span>--replication-subnet-group-description<span class="w"> </span><span class="s2">"Subredes privadas de vpc-abdan"</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">    </span>--subnet-ids<span class="w"> </span>subnet-aaaa<span class="w"> </span>subnet-bbbb
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>aws<span class="w"> </span>dms<span class="w"> </span>create-replication-instance<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">    </span>--replication-instance-identifier<span class="w"> </span><span class="nv">$username</span>-abdan-dms-ri<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">    </span>--replication-instance-class<span class="w"> </span>dms.t3.medium<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">    </span>--allocated-storage<span class="w"> </span><span class="m">50</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">    </span>--replication-subnet-group-identifier<span class="w"> </span><span class="nv">$username</span>-abdan-dms-subredes<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">    </span>--vpc-security-group-ids<span class="w"> </span>sg-dms<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">    </span>--no-publicly-accessible
+</span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a>
+</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="c1"># 2. Puntos de enlace de origen y destino, y prueba de conexión</span>
+</span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a>aws<span class="w"> </span>dms<span class="w"> </span>create-endpoint<span class="w"> </span>--endpoint-identifier<span class="w"> </span><span class="nv">$username</span>-abdan-origen-mysql<span class="w"> </span>--endpoint-type<span class="w"> </span><span class="nb">source</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="w">    </span>--engine-name<span class="w"> </span>mysql<span class="w"> </span>--server-name<span class="w"> </span>&lt;endpoint-mysql&gt;<span class="w"> </span>--port<span class="w"> </span><span class="m">3306</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-17"><a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="w">    </span>--username<span class="w"> </span>dms_user<span class="w"> </span>--password<span class="w"> </span><span class="s1">'&lt;contraseña&gt;'</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-18"><a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="w">    </span>--ssl-mode<span class="w"> </span>verify-full<span class="w"> </span>--certificate-arn<span class="w"> </span>&lt;arn-certificado&gt;
+</span><span id="__span-5-19"><a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a>aws<span class="w"> </span>dms<span class="w"> </span>create-endpoint<span class="w"> </span>--endpoint-identifier<span class="w"> </span><span class="nv">$username</span>-abdan-destino-aurora<span class="w"> </span>--endpoint-type<span class="w"> </span>target<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-20"><a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a><span class="w">    </span>--engine-name<span class="w"> </span>aurora-postgresql<span class="w"> </span>--server-name<span class="w"> </span>&lt;endpoint-aurora&gt;<span class="w"> </span>--port<span class="w"> </span><span class="m">5432</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-21"><a id="__codelineno-5-21" name="__codelineno-5-21" href="#__codelineno-5-21"></a><span class="w">    </span>--database-name<span class="w"> </span>ud5<span class="w"> </span>--username<span class="w"> </span>dms_target<span class="w"> </span>--password<span class="w"> </span><span class="s1">'&lt;contraseña&gt;'</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-22"><a id="__codelineno-5-22" name="__codelineno-5-22" href="#__codelineno-5-22"></a><span class="w">    </span>--ssl-mode<span class="w"> </span>verify-full<span class="w"> </span>--certificate-arn<span class="w"> </span>&lt;arn-certificado&gt;
+</span><span id="__span-5-23"><a id="__codelineno-5-23" name="__codelineno-5-23" href="#__codelineno-5-23"></a>aws<span class="w"> </span>dms<span class="w"> </span>test-connection<span class="w"> </span>--replication-instance-arn<span class="w"> </span>&lt;arn-instancia&gt;<span class="w"> </span>--endpoint-arn<span class="w"> </span>&lt;arn-origen&gt;
+</span><span id="__span-5-24"><a id="__codelineno-5-24" name="__codelineno-5-24" href="#__codelineno-5-24"></a>aws<span class="w"> </span>dms<span class="w"> </span>test-connection<span class="w"> </span>--replication-instance-arn<span class="w"> </span>&lt;arn-instancia&gt;<span class="w"> </span>--endpoint-arn<span class="w"> </span>&lt;arn-destino&gt;
+</span><span id="__span-5-25"><a id="__codelineno-5-25" name="__codelineno-5-25" href="#__codelineno-5-25"></a>
+</span><span id="__span-5-26"><a id="__codelineno-5-26" name="__codelineno-5-26" href="#__codelineno-5-26"></a><span class="c1"># 3. Tarea de carga completa + CDC con el mapeo de tablas del apartado 8.1</span>
+</span><span id="__span-5-27"><a id="__codelineno-5-27" name="__codelineno-5-27" href="#__codelineno-5-27"></a>aws<span class="w"> </span>dms<span class="w"> </span>create-replication-task<span class="w"> </span>--replication-task-identifier<span class="w"> </span><span class="nv">$username</span>-abdan-migracion<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-28"><a id="__codelineno-5-28" name="__codelineno-5-28" href="#__codelineno-5-28"></a><span class="w">    </span>--source-endpoint-arn<span class="w"> </span>&lt;arn-origen&gt;<span class="w"> </span>--target-endpoint-arn<span class="w"> </span>&lt;arn-destino&gt;<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-29"><a id="__codelineno-5-29" name="__codelineno-5-29" href="#__codelineno-5-29"></a><span class="w">    </span>--replication-instance-arn<span class="w"> </span>&lt;arn-instancia&gt;<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-30"><a id="__codelineno-5-30" name="__codelineno-5-30" href="#__codelineno-5-30"></a><span class="w">    </span>--migration-type<span class="w"> </span>full-load-and-cdc<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-31"><a id="__codelineno-5-31" name="__codelineno-5-31" href="#__codelineno-5-31"></a><span class="w">    </span>--table-mappings<span class="w"> </span>file://mapeo-tablas.json<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-32"><a id="__codelineno-5-32" name="__codelineno-5-32" href="#__codelineno-5-32"></a><span class="w">    </span>--replication-task-settings<span class="w"> </span>file://ajustes.json
+</span><span id="__span-5-33"><a id="__codelineno-5-33" name="__codelineno-5-33" href="#__codelineno-5-33"></a>aws<span class="w"> </span>dms<span class="w"> </span>start-replication-task<span class="w"> </span>--replication-task-arn<span class="w"> </span>&lt;arn-tarea&gt;<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-34"><a id="__codelineno-5-34" name="__codelineno-5-34" href="#__codelineno-5-34"></a><span class="w">    </span>--start-replication-task-type<span class="w"> </span>start-replication
+</span></code></pre></div>
+</div>
+</div>
+</div>
+<hr />
+<h2 id="9-validacion-y-monitorizacion">9. Validación y monitorización<a class="headerlink" href="#9-validacion-y-monitorizacion" title="Permanent link">&para;</a></h2>
+<p>Con la <strong>validación</strong> activada, DMS compara <strong>fila a fila</strong> el origen y el destino, tras la carga y durante el CDC. El estado (<code>Validated</code>, <code>Mismatched records</code>…) aparece en las estadísticas de cada tabla y las discrepancias se registran en <code>awsdms_validation_failures_v1</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Métrica de CloudWatch</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FullLoadThroughputRowsTarget</code></td>
+<td>Filas por segundo escritas en el destino durante la carga completa.</td>
+</tr>
+<tr>
+<td><code>CDCLatencySource</code></td>
+<td>Segundos de retraso entre el último cambio en el origen y su lectura por DMS.</td>
+</tr>
+<tr>
+<td><code>CDCLatencyTarget</code></td>
+<td>Segundos de retraso entre el cambio en el origen y su aplicación en el destino. Es la métrica que decide el momento del corte.</td>
+</tr>
+<tr>
+<td><code>CDCIncomingChanges</code></td>
+<td>Cambios recibidos pendientes de aplicar.</td>
+</tr>
+</tbody>
+</table>
+<p>Los <strong>eventos de DMS</strong> llegan a Amazon EventBridge y permiten avisar de los fallos de la tarea.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div class="tabbed-labels"><label for="__tabbed_4_1">Consola AWS</label><label for="__tabbed_4_2">AWS CLI</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<p>Seleccionar la tarea y abrir las pestañas <strong>Estadísticas de tablas</strong> (<em>Table statistics</em>) y <strong>Métricas de CloudWatch</strong>.</p>
+</div>
+<div class="tabbed-block">
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>aws<span class="w"> </span>dms<span class="w"> </span>describe-table-statistics<span class="w"> </span>--replication-task-arn<span class="w"> </span>&lt;arn-tarea&gt;<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">    </span>--query<span class="w"> </span><span class="s2">"TableStatistics[].[TableName,FullLoadRows,Inserts,Updates,Deletes,ValidationState]"</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span>--output<span class="w"> </span>table
+</span></code></pre></div>
+</div>
+</div>
+</div>
+<hr />
+<h2 id="10-costes">10. Costes<a class="headerlink" href="#10-costes" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Concepto</th>
+<th>Modelo de precio</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Instancia de replicación</td>
+<td>Por hora según la clase, más el almacenamiento adicional. Las instancias T3 incluyen 50 GB.</td>
+</tr>
+<tr>
+<td>DMS Schema Conversion</td>
+<td>Gratuito; solo se paga el almacenamiento en S3.</td>
+</tr>
+<tr>
+<td>Transferencia de datos</td>
+<td>Gratuita la entrada a DMS y entre DMS y RDS o EC2 en la misma zona de disponibilidad; tarifa normal entre zonas, regiones o hacia fuera de AWS.</td>
+</tr>
+</tbody>
+</table>
+<p>El mayor error de coste es <strong>olvidar la instancia de replicación encendida</strong>. También cuenta la versión del origen: una instancia de RDS en una versión fuera del soporte estándar (como MySQL 8.0 desde el 31 de julio de 2026) añade el cargo de <strong>RDS Extended Support</strong> por vCPU y hora. Los precios por región se consultan en la página de precios de DMS y en la AWS Pricing Calculator.</p>
+<hr />
+<h2 id="11-ideas-clave">11. Ideas clave<a class="headerlink" href="#11-ideas-clave" title="Permanent link">&para;</a></h2>
+<ul>
+<li>DMS se compone de una instancia de replicación, dos puntos de enlace y una tarea; la carga completa + CDC reduce la inactividad al corte.</li>
+<li>En MySQL, el CDC requiere <em>binlog</em> en formato <code>ROW</code> con imagen <code>FULL</code>, retención suficiente y un usuario con privilegios de replicación.</li>
+<li>En las migraciones heterogéneas, DMS Schema Conversion evalúa y convierte el esquema; las reglas de transformación ajustan nombres y tipos de datos.</li>
+<li>La tarea migra datos: las claves ajenas y los disparadores se desactivan durante la carga y se restablecen en el corte.</li>
+<li>La validación fila a fila y la métrica <code>CDCLatencyTarget</code> indican cuándo es seguro hacer el corte.</li>
+</ul>
+<h2 id="12-preguntas-de-autoevaluacion">12. Preguntas de autoevaluación<a class="headerlink" href="#12-preguntas-de-autoevaluacion" title="Permanent link">&para;</a></h2>
+<ol>
+<li>
+<p>Una tarea de DMS en modo carga completa + CDC termina la carga, pero no replica ningún cambio posterior. ¿Qué parámetros del origen revisarías?</p>
+<details class="success">
+<summary>Solución</summary>
+<p>Que el registro binario esté activo (copias de seguridad automáticas en RDS), que el grupo de parámetros tenga <code>binlog_format = ROW</code> y <code>binlog_row_image = FULL</code> y se haya reiniciado la instancia, que la retención del binlog sea suficiente y que el usuario de DMS tenga <code>REPLICATION CLIENT</code> y <code>REPLICATION SLAVE</code>.</p>
+</details>
+</li>
+<li>
+<p>¿Por qué hay que retirar las claves ajenas del destino antes de iniciar la carga completa?</p>
+<details class="success">
+<summary>Solución</summary>
+<p>Porque DMS carga las tablas en paralelo y sin un orden garantizado: una fila hija puede llegar antes que la fila padre, y la clave ajena la rechazaría.</p>
+</details>
+</li>
+<li>
+<p>¿Qué métrica de CloudWatch consultarías para decidir el momento del corte y qué valor esperarías?</p>
+<details class="success">
+<summary>Solución</summary>
+<p><code>CDCLatencyTarget</code>, que debe estar próxima a cero, junto con <code>CDCIncomingChanges</code> a cero.</p>
+</details>
+</li>
+<li>
+<p>Una columna <code>TINYINT(1)</code> de MySQL se convierte en <code>BOOLEAN</code> en PostgreSQL. ¿Qué problema puede causar en la validación y cómo lo evitarías con DMS Schema Conversion?</p>
+<details class="success">
+<summary>Solución</summary>
+<p>La validación compara los valores del origen (0 y 1) con los del destino (<code>false</code> y <code>true</code>) y los marca como diferentes. Se evita con una regla de transformación <code>change-data-type</code> que convierta la columna a <code>SMALLINT</code>.</p>
+</details>
+</li>
+</ol>
+<hr />
+<h2 id="para-saber-mas">Para saber más<a class="headerlink" href="#para-saber-mas" title="Permanent link">&para;</a></h2>
+<details class="info">
+<summary>MySQL autogestionado como origen (local o en EC2)</summary>
+<p>Parámetros en <code>my.cnf</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Parámetro</th>
+<th>Valor requerido</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>server_id</code></td>
+<td>1 o mayor</td>
+</tr>
+<tr>
+<td><code>log-bin</code></td>
+<td>Ruta del registro binario (activa el <em>binlog</em>)</td>
+</tr>
+<tr>
+<td><code>binlog_format</code></td>
+<td><code>ROW</code></td>
+</tr>
+<tr>
+<td><code>binlog_row_image</code></td>
+<td><code>FULL</code></td>
+</tr>
+<tr>
+<td><code>binlog_expire_logs_seconds</code></td>
+<td>86400 (1 día) o más, en MySQL 8.0 y posteriores</td>
+</tr>
+<tr>
+<td><code>binlog_checksum</code></td>
+<td><code>NONE</code>, solo con versiones de DMS 3.4.7 o anteriores</td>
+</tr>
+<tr>
+<td><code>log_slave_updates</code></td>
+<td><code>TRUE</code>, si el origen es una réplica de lectura</td>
+</tr>
+</tbody>
+</table>
+<div class="language-ini highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">[mysqld]</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="na">server_id</span><span class="w">                  </span><span class="o">=</span><span class="w"> </span><span class="s">1</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="na">log-bin</span><span class="w">                    </span><span class="o">=</span><span class="w"> </span><span class="s">/var/log/mysql/mysql-bin</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="na">binlog_format</span><span class="w">              </span><span class="o">=</span><span class="w"> </span><span class="s">ROW</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="na">binlog_row_image</span><span class="w">           </span><span class="o">=</span><span class="w"> </span><span class="s">FULL</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="na">binlog_expire_logs_seconds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">86400</span>
+</span></code></pre></div>
+</details>
+<details class="info">
+<summary>Limitaciones del CDC con MySQL</summary>
+<ul>
+<li><strong>DDL durante el CDC:</strong> se replican <code>CREATE TABLE</code>, <code>ADD COLUMN</code>, <code>DROP COLUMN</code>, cambios de tipo y renombrado de columnas. <strong>No</strong> se replican <code>DROP TABLE</code> ni <code>RENAME TABLE</code>.</li>
+<li><strong>Columnas generadas</strong> (<code>VIRTUAL</code>, <code>GENERATED ALWAYS</code>): sus cambios no se capturan.</li>
+<li><strong>LOB:</strong> si la tarea no incluye LOB, no se migran las columnas <code>MEDIUMTEXT</code>, <code>LONGTEXT</code>, <code>MEDIUMBLOB</code> ni <code>LONGBLOB</code>.</li>
+<li><strong>Tablas sin clave primaria:</strong> DMS necesita identificar cada fila para aplicar actualizaciones y borrados. Conviene añadir una clave primaria antes de migrar.</li>
+<li><strong>Ficheros binlog muy grandes</strong> (más de 4 GB) pueden hacer fallar la tarea.</li>
+</ul>
+</details>
+<details class="info">
+<summary>Evaluación previa a la migración</summary>
+<p>Las <strong>evaluaciones previas a la migración</strong> (<em>premigration assessments</em>) analizan la tarea antes de ejecutarla y avisan de problemas: tipos de datos no admitidos, tablas sin clave primaria, LOB o parámetros de CDC incorrectos. Sus resultados se guardan en S3.</p>
+</details>
+<details class="info">
+<summary>Versión del motor y DMS Serverless</summary>
+<p>A noviembre de 2026, la versión por defecto del motor de DMS es la 3.5.4 y la más reciente es la 3.6.1; la versión determina los motores y funciones disponibles.</p>
+<p>En lugar de una instancia de replicación, se configura un mínimo y un máximo de <strong>DCU</strong> (<em>DMS Capacity Units</em>; 1 DCU = 2 GB de RAM), de 1 a 384. DMS aprovisiona la capacidad, la escala según la carga y factura por hora y DCU consumida.</p>
+</details>
+<details class="info">
+<summary>Pares de motores de DMS Schema Conversion</summary>
+<table>
+<thead>
+<tr>
+<th>Origen</th>
+<th>Destinos admitidos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Oracle</td>
+<td>Aurora/RDS PostgreSQL, Aurora/RDS MySQL, Amazon Redshift</td>
+</tr>
+<tr>
+<td>SQL Server</td>
+<td>Aurora/RDS PostgreSQL, Aurora/RDS MySQL</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>Aurora/RDS MySQL</td>
+</tr>
+<tr>
+<td>MySQL</td>
+<td>Aurora/RDS PostgreSQL</td>
+</tr>
+<tr>
+<td>IBM Db2 (LUW y z/OS)</td>
+<td>Aurora/RDS PostgreSQL</td>
+</tr>
+<tr>
+<td>SAP ASE</td>
+<td>Aurora/RDS PostgreSQL</td>
+</tr>
+</tbody>
+</table>
+<p>Para algunos orígenes (Oracle, SQL Server, Db2, SAP ASE hacia PostgreSQL) ofrece además conversión asistida por <strong>IA generativa</strong> para los objetos que las reglas no convierten.</p>
+</details>
+<details class="info">
+<summary>Migraciones homogéneas de DMS</summary>
+<p>Para migraciones entre el <strong>mismo motor</strong> hacia Amazon RDS o Aurora (MySQL, PostgreSQL, MongoDB), DMS ofrece las <strong>migraciones de datos homogéneas</strong>, que usan las <strong>herramientas nativas</strong> del motor en un entorno sin servidor.</p>
+<ul>
+<li>Admiten carga completa, replicación continua y ambas, y migran también funciones y procedimientos.</li>
+<li>No incluyen validación de datos ni admiten reglas de transformación.</li>
+<li>Se pagan por hora mientras dura la migración.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Necesidad en una migración MySQL → RDS for MySQL</th>
+<th>Opción</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Control fino de tablas, transformaciones y validación</td>
+<td>Tarea de DMS clásica (instancia o Serverless)</td>
+</tr>
+<tr>
+<td>Migrar todo, incluidos procedimientos, sin gestionar capacidad</td>
+<td>Migración homogénea de DMS</td>
+</tr>
+<tr>
+<td>Sin DMS</td>
+<td>Volcado inicial + replicación nativa (documento 6.1)</td>
+</tr>
+</tbody>
+</table>
+</details>
+<details class="info">
+<summary>Replicación bidireccional con DMS</summary>
+<p>DMS puede mantener sincronizadas dos bases de datos en ambos sentidos con <strong>dos tareas</strong>, una de A a B y otra de B a A, cada una con la <strong>prevención de bucles</strong> activada en sus ajustes:</p>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nt">"LoopbackPreventionSettings"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="nt">"EnableLoopbackPrevention"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">  </span><span class="nt">"SourceSchema"</span><span class="p">:</span><span class="w"> </span><span class="s2">"LOOP-DATA"</span><span class="p">,</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">  </span><span class="nt">"TargetSchema"</span><span class="p">:</span><span class="w"> </span><span class="s2">"loop-data"</span>
+</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>La tarea opuesta intercambia los dos esquemas. Se admite con Oracle, SQL Server, MySQL, PostgreSQL y Aurora. Limitaciones:</p>
+<ul>
+<li>No es una solución multimaestro: <strong>no detecta ni resuelve conflictos</strong>. Cada dato debe modificarse en un solo extremo, y la validación debe activarse en ambas tareas.</li>
+<li>Solo evita los bucles de las sentencias DML; el DDL debe filtrarse en una de las tareas.</li>
+<li>No admite la aplicación por lotes (<code>BatchApplyEnabled</code> a <code>false</code>).</li>
+</ul>
+</details>
+<hr />
+<h2 id="referencias">Referencias<a class="headerlink" href="#referencias" title="Permanent link">&para;</a></h2>
+<ul>
+<li>AWS. <em>What is AWS Database Migration Service?</em> <a href="https://docs.aws.amazon.com/dms/latest/userguide/Welcome.html">https://docs.aws.amazon.com/dms/latest/userguide/Welcome.html</a></li>
+<li>AWS. <em>Using a MySQL-compatible database as a source for AWS DMS</em>. <a href="https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Source.MySQL.html">https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Source.MySQL.html</a></li>
+<li>AWS. <em>Sources for AWS DMS</em> (incluye las versiones admitidas por DMS Schema Conversion). <a href="https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Introduction.Sources.html">https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Introduction.Sources.html</a></li>
+<li>AWS. <em>Converting database schemas using DMS Schema Conversion</em>. <a href="https://docs.aws.amazon.com/dms/latest/userguide/CHAP_SchemaConversion.html">https://docs.aws.amazon.com/dms/latest/userguide/CHAP_SchemaConversion.html</a></li>
+<li>AWS. <em>Prerequisites for DMS Schema Conversion</em>. <a href="https://docs.aws.amazon.com/dms/latest/userguide/set-up.html">https://docs.aws.amazon.com/dms/latest/userguide/set-up.html</a></li>
+<li>AWS. <em>Transformation rules in DMS Schema Conversion</em>. <a href="https://docs.aws.amazon.com/dms/latest/userguide/schema-conversion-transformation-rules.html">https://docs.aws.amazon.com/dms/latest/userguide/schema-conversion-transformation-rules.html</a></li>
+<li>AWS. <em>Saving and applying your converted code in DMS Schema Conversion</em>. <a href="https://docs.aws.amazon.com/dms/latest/userguide/schema-conversion-save-apply.html">https://docs.aws.amazon.com/dms/latest/userguide/schema-conversion-save-apply.html</a></li>
+<li>AWS. <em>Setting up a network for DMS Schema Conversion</em>. <a href="https://docs.aws.amazon.com/dms/latest/userguide/instance-profiles-network.html">https://docs.aws.amazon.com/dms/latest/userguide/instance-profiles-network.html</a></li>
+<li>AWS. <em>Working with AWS DMS tasks: bidirectional replication</em>. <a href="https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Task.CDC.html">https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Task.CDC.html</a></li>
+<li>AWS. <em>AWS DMS Serverless components</em>. <a href="https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Serverless.Components.html">https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Serverless.Components.html</a></li>
+<li>AWS. <em>Migrating databases to their Amazon RDS equivalents with AWS DMS</em> (migraciones homogéneas). <a href="https://docs.aws.amazon.com/dms/latest/userguide/data-migrations.html">https://docs.aws.amazon.com/dms/latest/userguide/data-migrations.html</a></li>
+<li>AWS. <em>AWS DMS release notes</em>. <a href="https://docs.aws.amazon.com/dms/latest/userguide/CHAP_ReleaseNotes.html">https://docs.aws.amazon.com/dms/latest/userguide/CHAP_ReleaseNotes.html</a></li>
+<li>AWS. <em>AWS Database Migration Service pricing</em>. <a href="https://aws.amazon.com/dms/pricing/">https://aws.amazon.com/dms/pricing/</a></li>
+<li>AWS. <em>MySQL on Amazon RDS versions</em> (fin del soporte estándar de MySQL 8.0). <a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/MySQL.Concepts.VersionMgmt.html">https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/MySQL.Concepts.VersionMgmt.html</a></li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.expand", "content.code.copy", "content.code.annotate", "content.tabs.link"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

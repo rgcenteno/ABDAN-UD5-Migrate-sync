@@ -1,0 +1,1090 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://rgcenteno.github.io/ABDAN-UD5-Migrate-sync/">
+      
+      
+      
+        <link rel="next" href="01-fundamentos-migracion-datos/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>UD5. Transferencia, sincronización y migración de datos</title>
+      
+    
+    
+      <link rel="stylesheet" href="assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#transferencia-sincronizacion-y-migracion-de-datos" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="." title="UD5. Transferencia, sincronización y migración de datos" class="md-header__button md-logo" aria-label="UD5. Transferencia, sincronización y migración de datos" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            UD5. Transferencia, sincronización y migración de datos
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Inicio
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Cambiar a modo oscuro"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Cambiar a modo oscuro" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Cambiar a modo claro"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Cambiar a modo claro" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="." title="UD5. Transferencia, sincronización y migración de datos" class="md-nav__button md-logo" aria-label="UD5. Transferencia, sincronización y migración de datos" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    UD5. Transferencia, sincronización y migración de datos
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inicio
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="." class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inicio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#resultado-de-aprendizaje" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resultado de aprendizaje
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Resultado de aprendizaje">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#criterios-de-evaluacion-y-donde-se-trabajan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Criterios de evaluación y dónde se trabajan
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#material-audiovisual" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Material audiovisual
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fundamentos
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Fundamentos
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="01-fundamentos-migracion-datos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fundamentos de la migración de datos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Transferencia de ficheros y objetos
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Transferencia de ficheros y objetos
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="02-amazon-s3-destino-datos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Amazon S3 como destino de datos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="03-aws-datasync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AWS DataSync
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="04-aws-transfer-family/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AWS Transfer Family
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="05-transferencia-fuera-de-linea/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Transferencia fuera de línea
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migración de bases de datos
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Migración de bases de datos
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="06a-migracion-bases-datos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Técnicas y planificación
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="06b-aws-dms/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AWS Database Migration Service (DMS)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="07-seguridad-monitorizacion-auditoria/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Seguridad, monitorización y auditoría
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Prácticas
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Prácticas
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="practica-datasync-efs-s3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Práctica corta: de EFS a S3 con DataSync
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="practica-migracion-dms-aurora/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    [EVALUABLE] Migración de MySQL a Aurora PostgreSQL con DMS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#resultado-de-aprendizaje" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resultado de aprendizaje
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Resultado de aprendizaje">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#criterios-de-evaluacion-y-donde-se-trabajan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Criterios de evaluación y dónde se trabajan
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#material-audiovisual" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Material audiovisual
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<p>Bienvenid@ a la documentación de la Unidad Didáctica 5 del módulo: Administración de bases de datos y almacenamiento en la nube</p>
+<h1 id="transferencia-sincronizacion-y-migracion-de-datos">Transferencia, sincronización y migración de datos<a class="headerlink" href="#transferencia-sincronizacion-y-migracion-de-datos" title="Permanent link">&para;</a></h1>
+<p>En esta unidad se estudian los servicios y técnicas de AWS para <strong>mover datos</strong> hacia la nube y entre sus servicios:</p>
+<ul>
+<li><strong>Amazon S3 y la AWS CLI</strong>: transferencia y sincronización de ficheros con <code>aws s3 cp</code> y <code>aws s3 sync</code>, replicación bidireccional entre <em>buckets</em>, carga multiparte, S3 Transfer Acceleration y verificación de la integridad.</li>
+<li><strong>AWS DataSync</strong>: servicio administrado de transferencia en línea entre sistemas de ficheros y almacenamiento de objetos, con verificación, transferencia incremental y programación.</li>
+<li><strong>AWS Transfer Family</strong>: servidores SFTP, FTPS y FTP administrados para el intercambio de ficheros con terceros sobre Amazon S3 o Amazon EFS.</li>
+<li><strong>Transferencia fuera de línea</strong>: la familia AWS Snow y AWS Data Transfer Terminal, para volúmenes que no pueden trasladarse por red en un plazo razonable.</li>
+<li><strong>AWS Database Migration Service (DMS)</strong>: conversión del esquema con DMS Schema Conversion y migración de bases de datos con carga completa y captura de datos de cambios (CDC), junto con las técnicas nativas de cada motor.</li>
+</ul>
+<p>En las unidades anteriores se trabajó con el almacenamiento de objetos, bloques y ficheros, y con las bases de datos administradas. En esta se aborda el <strong>flujo de información</strong> entre esos sistemas y el exterior: elegir la opción de transferencia adecuada, estimar su tiempo y su coste, configurar conexiones seguras, automatizar la sincronización y supervisar el proceso hasta comprobar que los datos llegan íntegros.</p>
+<hr />
+<h2 id="resultado-de-aprendizaje">Resultado de aprendizaje<a class="headerlink" href="#resultado-de-aprendizaje" title="Permanent link">&para;</a></h2>
+<p><strong>RA5.</strong> Gestiona los datos tanto desde el exterior, como entre sistemas de almacenamiento y bases de datos soportados por la entidad proveedora de nube, utilizando tanto herramientas gráficas, como de línea de comandos, API y/o IaC, para facilitar el flujo de información en el sistema.</p>
+<h3 id="criterios-de-evaluacion-y-donde-se-trabajan">Criterios de evaluación y dónde se trabajan<a class="headerlink" href="#criterios-de-evaluacion-y-donde-se-trabajan" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Criterio</th>
+<th>Contenido</th>
+<th>Apartados</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>a)</strong> Opción de transferencia y sincronización según los requisitos funcionales, de latencia y de seguridad</td>
+<td>Estrategias 7R, transferencia en línea o fuera de línea, tiempo de transferencia, comparativas de servicios y de técnicas de migración de bases de datos</td>
+<td><a href="01-fundamentos-migracion-datos/#4-transferencia-en-linea-frente-a-fuera-de-linea">Fundamentos</a>, <a href="03-aws-datasync/#9-datasync-frente-a-otras-herramientas">DataSync frente a otras herramientas</a>, <a href="04-aws-transfer-family/#10-transfer-family-frente-a-datasync">Transfer Family frente a DataSync</a>, <a href="05-transferencia-fuera-de-linea/#5-comparativa-de-opciones-para-grandes-volumenes">Opciones para grandes volúmenes</a>, <a href="06a-migracion-bases-datos/#35-comparativa">Técnicas de migración</a></td>
+</tr>
+<tr>
+<td><strong>b)</strong> Tablas de precios de transferencia y sincronización, teniendo en cuenta todos los costes de uso</td>
+<td>Transferencia saliente, precio por GB y por hora, AWS Pricing Calculator</td>
+<td><a href="01-fundamentos-migracion-datos/#6-modelo-de-costes">Modelo de costes</a>, <a href="03-aws-datasync/#4-modos-de-tarea">Modos de tarea de DataSync</a>, <a href="04-aws-transfer-family/#9-costes">Costes de Transfer Family</a>, <a href="05-transferencia-fuera-de-linea/#42-modelo-de-costes">Costes de Data Transfer Terminal</a>, <a href="06b-aws-dms/#10-costes">Costes de DMS</a></td>
+</tr>
+<tr>
+<td><strong>c)</strong> Conexiones con las herramientas del proveedor para un flujo de datos seguro y eficiente</td>
+<td>AWS CLI, carga multiparte, ubicaciones y agentes de DataSync, endpoints de Transfer Family, proveedores de datos y puntos de enlace de DMS, conectividad privada</td>
+<td><a href="02-amazon-s3-destino-datos/">Amazon S3 como destino</a>, <a href="03-aws-datasync/#3-componentes">Componentes de DataSync</a>, <a href="04-aws-transfer-family/#4-tipos-de-endpoint">Tipos de endpoint</a>, <a href="06b-aws-dms/#6-conversion-del-esquema-con-dms-schema-conversion">DMS Schema Conversion</a>, <a href="06b-aws-dms/#83-creacion-de-la-instancia-los-puntos-de-enlace-y-la-tarea">Creación de la tarea de DMS</a>, <a href="07-seguridad-monitorizacion-auditoria/#5-conectividad-privada">Conectividad privada</a></td>
+</tr>
+<tr>
+<td><strong>d)</strong> Provisión de dispositivos para la transferencia fuera de línea, con atención a la seguridad y el cifrado</td>
+<td>Ciclo de vida de un trabajo de importación, cifrado con AWS KMS, cadena de custodia, AWS Data Transfer Terminal</td>
+<td><a href="05-transferencia-fuera-de-linea/">Transferencia fuera de línea</a></td>
+</tr>
+<tr>
+<td><strong>e)</strong> Visibilidad, acceso, seguridad, monitorización, observabilidad y auditoría, para que los datos solo circulen entre los orígenes y destinos especificados</td>
+<td>Cifrado en tránsito y en reposo, IAM y políticas de <em>bucket</em>, puntos de enlace de VPC, usuarios de Transfer Family, CloudTrail</td>
+<td><a href="07-seguridad-monitorizacion-auditoria/">Seguridad, monitorización y auditoría</a>, <a href="04-aws-transfer-family/#5-gestion-de-usuarios">Gestión de usuarios de Transfer Family</a>, <a href="06a-migracion-bases-datos/#6-seguridad-durante-la-migracion">Seguridad durante la migración</a></td>
+</tr>
+<tr>
+<td><strong>f)</strong> Sincronización unidireccional y bidireccional, automática y desatendida, cumpliendo requisitos de latencia</td>
+<td>Unidireccional: <code>aws s3 sync</code> programado, tareas programadas de DataSync, replicación nativa y CDC de DMS. Bidireccional: replicación de S3 en ambos sentidos con S3 RTC y replicación bidireccional de DMS</td>
+<td><a href="02-amazon-s3-destino-datos/#42-sincronizacion-unidireccional-con-aws-s3-sync">Sincronización con <code>aws s3 sync</code></a>, <a href="02-amazon-s3-destino-datos/#5-sincronizacion-bidireccional-entre-buckets">Sincronización bidireccional entre buckets</a>, <a href="03-aws-datasync/#5-opciones-de-configuracion-de-una-tarea">Opciones de una tarea de DataSync</a>, <a href="06a-migracion-bases-datos/#33-replicacion-nativa">Replicación nativa</a>, <a href="06b-aws-dms/#4-tipos-de-tarea">Tipos de tarea de DMS</a></td>
+</tr>
+<tr>
+<td><strong>g)</strong> Importación o exportación manual o supervisada, cuando no se requiere replicación periódica</td>
+<td><code>aws s3 cp</code>, ejecución manual de DataSync, SFTP, volcado lógico y restauración</td>
+<td><a href="02-amazon-s3-destino-datos/#41-comandos-de-alto-nivel">Comandos de alto nivel</a>, <a href="04-aws-transfer-family/#7-ejemplo-servidor-sftp-con-un-usuario-aislado">Ejemplo de Transfer Family</a>, <a href="06a-migracion-bases-datos/#31-volcado-logico-y-restauracion">Volcado lógico y restauración</a></td>
+</tr>
+<tr>
+<td><strong>h)</strong> Monitorización de la importación, exportación o sincronización para detectar problemas de conectividad o de integridad</td>
+<td>Sumas de comprobación, verificación de DataSync, validación de DMS, CloudWatch, EventBridge</td>
+<td><a href="02-amazon-s3-destino-datos/#8-verificacion-de-la-integridad">Verificación de la integridad</a>, <a href="03-aws-datasync/#8-monitorizacion">Monitorización de DataSync</a>, <a href="06a-migracion-bases-datos/#5-validacion-de-los-datos">Validación de los datos</a>, <a href="06b-aws-dms/#9-validacion-y-monitorizacion">Validación y monitorización de DMS</a>, <a href="07-seguridad-monitorizacion-auditoria/#6-monitorizacion">Monitorización</a></td>
+</tr>
+</tbody>
+</table>
+<div class="admonition note">
+<p class="admonition-title">Relación con el RA6</p>
+<p>Los criterios <strong>e)</strong>, <strong>f)</strong> y <strong>g)</strong> del RA6 (sincronización, importación o exportación y su monitorización en un entorno de nube híbrida) coinciden con los criterios <strong>f)</strong>, <strong>g)</strong> y <strong>h)</strong> del RA5 y se trabajan en los mismos apartados.</p>
+</div>
+<hr />
+<h2 id="material-audiovisual">Material audiovisual<a class="headerlink" href="#material-audiovisual" title="Permanent link">&para;</a></h2>
+<p>Los apartados siguen el mismo orden que las sesiones grabadas:</p>
+<table>
+<thead>
+<tr>
+<th>Sesión</th>
+<th>Apartados relacionados</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Estrategias de migración: las 7R</td>
+<td><a href="01-fundamentos-migracion-datos/#3-estrategias-de-migracion-las-7r">Estrategias de migración</a></td>
+</tr>
+</tbody>
+</table>
+<div class="admonition info">
+<p class="admonition-title">Núcleo y contenido opcional</p>
+<p>Las secciones del menú forman el <strong>núcleo</strong> de la unidad: lo que piden los criterios de evaluación y usa la práctica. Algunas páginas terminan con un apartado <strong>Para saber más</strong>, con bloques plegables que amplían ese mismo tema y que no son necesarios para la práctica.</p>
+</div>
+<div class="admonition tip">
+<p class="admonition-title">Consola AWS y AWS CLI</p>
+<p>Las operaciones sobre los recursos de AWS se muestran en dos pestañas: <strong>Consola AWS</strong>, con los pasos en la consola web, y <strong>AWS CLI</strong>, con los comandos equivalentes. Al elegir una pestaña, todas las del sitio cambian a la misma opción. Los nombres de menús y botones corresponden a la consola en <strong>español</strong> (entre paréntesis se indica a veces el nombre en inglés) y pueden variar ligeramente cuando AWS actualiza la interfaz.</p>
+<p>Los comandos que se ejecutan <strong>en el equipo de origen, en la instancia o en el cliente de base de datos</strong> (<code>aws s3 sync</code>, <code>mysqldump</code>, <code>mysql</code>, <code>psql</code>, <code>sftp</code>…) no tienen equivalente en la consola y se muestran sin pestañas.</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Nombres de los recursos</p>
+<p>Todos los recursos de AWS que crea el alumnado se llaman <code>$username-abdan-&lt;recurso&gt;</code>, donde <code>$username</code> es la primera letra del nombre, la primera letra del primer apellido y el segundo apellido completo, en minúsculas y sin tildes (por ejemplo, <code>rgcenteno-abdan-mysql</code>). Los ejemplos de los apuntes siguen la misma convención; en la AWS CLI basta con definir antes la variable: <code>export username=rgcenteno</code>.</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Región y entorno de los ejemplos</p>
+<p>Los ejemplos de los apuntes utilizan <strong><code>us-east-1</code></strong>, la región del AWS Academy Learner Lab, y algunos ejercicios la región de <strong>España</strong> (<code>eu-south-2</code>) para ilustrar la residencia de los datos. Las dos prácticas (la práctica corta de DataSync y la de migración con DMS) se realizan en <strong><code>eu-south-2</code></strong>, en la <strong>cuenta de AWS de la empresa</strong> y dentro de la VPC <code>vpc-abdan</code>, porque necesitan roles IAM y acciones que el Learner Lab no permite. La transferencia fuera de línea se estudia de forma teórica.</p>
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["navigation.expand", "content.code.copy", "content.code.annotate", "content.tabs.link"], "search": "assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,39 @@
+{
+  "rules": [
+    {
+      "rule-id": 1, "rule-type": "transformation", "rule-name": "columnas-en-minusculas",
+      "rule-action": "convert-lowercase", "rule-target": "column",
+      "object-locator": { "schema-name": "ud5", "table-name": "%", "column-name": "%" }
+    },
+    {
+      "rule-id": 2, "rule-type": "transformation", "rule-name": "activo-smallint",
+      "rule-action": "change-data-type", "rule-target": "column",
+      "object-locator": { "schema-name": "ud5", "table-name": "trabajadores", "column-name": "activo" },
+      "data-type": { "type": "SMALLINT" }
+    },
+    {
+      "rule-id": 3, "rule-type": "transformation", "rule-name": "aux-countries-id-bigint",
+      "rule-action": "change-data-type", "rule-target": "column",
+      "object-locator": { "schema-name": "ud5", "table-name": "aux_countries", "column-name": "id" },
+      "data-type": { "type": "BIGINT" }
+    },
+    {
+      "rule-id": 4, "rule-type": "transformation", "rule-name": "producto-id-bigint",
+      "rule-action": "change-data-type", "rule-target": "column",
+      "object-locator": { "schema-name": "ud5", "table-name": "producto", "column-name": "id_producto" },
+      "data-type": { "type": "BIGINT" }
+    },
+    {
+      "rule-id": 5, "rule-type": "transformation", "rule-name": "id-country-bigint",
+      "rule-action": "change-data-type", "rule-target": "column",
+      "object-locator": { "schema-name": "ud5", "table-name": "%", "column-name": "id_country" },
+      "data-type": { "type": "BIGINT" }
+    },
+    {
+      "rule-id": 6, "rule-type": "transformation", "rule-name": "last-date-timestamp0",
+      "rule-action": "change-data-type", "rule-target": "column",
+      "object-locator": { "schema-name": "ud5", "table-name": "usuario_sistema", "column-name": "last_date" },
+      "data-type": { "type": "TIMESTAMP", "precision": 0 }
+    }
+  ]
+}
