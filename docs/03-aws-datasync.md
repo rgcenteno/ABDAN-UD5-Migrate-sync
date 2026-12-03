@@ -105,7 +105,8 @@ Este ejemplo reproduce el escenario de la [práctica corta](practica-datasync-ef
 === "Consola AWS"
 
     1. **DataSync → Transferencia de datos → Ubicaciones → Crear ubicación** (*Create location*).
-        - **Tipo de ubicación**: **Sistema de archivos de Amazon EFS**. Elegir el sistema de archivos, la **subred** de un destino de montaje y un **grupo de seguridad** que permita el tráfico NFS (TCP 2049) hacia ese destino de montaje. Pulsar **Crear ubicación**.
+        - **Tipo de ubicación**: **Sistema de archivos de Amazon EFS**. Elegir el sistema de archivos, la **subred** de un destino de montaje y un **grupo de seguridad** que permita el tráfico NFS (TCP 2049) hacia ese destino de montaje.
+        - **Cifrado en tránsito**: **TLS 1.2**. Si el EFS tiene una política que limita el acceso a un rol, indicar ese rol en **Rol de IAM** (en el Learner Lab, `LabRole`). Pulsar **Crear ubicación**.
     2. Crear una segunda ubicación de tipo **Amazon S3**: *bucket* `$username-abdan-destino`, **Carpeta** `/datasync` y el **Rol de IAM** de acceso al *bucket* (en el Learner Lab, `LabRole`).
     3. **Tareas → Crear tarea** (*Create task*). Elegir **Elegir una ubicación existente** para el origen (EFS) y para el destino (S3).
     4. En **Configurar ajustes**:
@@ -124,9 +125,12 @@ Este ejemplo reproduce el escenario de la [práctica corta](practica-datasync-ef
     # 1. Ubicación de origen: EFS
     #    DataSync crea interfaces de red en la subred indicada; el grupo de seguridad
     #    debe permitir el tráfico NFS (TCP 2049) hacia el destino de montaje de EFS.
+    #    TLS 1.2 cifra el tráfico con EFS; el rol es el que admite la política del EFS.
     aws datasync create-location-efs \
         --efs-filesystem-arn arn:aws:elasticfilesystem:us-east-1:<cuenta>:file-system/<fs-id> \
-        --ec2-config SubnetArn=arn:aws:ec2:us-east-1:<cuenta>:subnet/<subnet-id>,SecurityGroupArns=arn:aws:ec2:us-east-1:<cuenta>:security-group/<sg-id>
+        --ec2-config SubnetArn=arn:aws:ec2:us-east-1:<cuenta>:subnet/<subnet-id>,SecurityGroupArns=arn:aws:ec2:us-east-1:<cuenta>:security-group/<sg-id> \
+        --in-transit-encryption TLS1_2 \
+        --file-system-access-role-arn arn:aws:iam::<cuenta>:role/LabRole
 
     # 2. Ubicación de destino: S3
     aws datasync create-location-s3 \
@@ -153,10 +157,10 @@ La salida de `describe-task-execution` incluye el estado, los bytes y ficheros t
 
 ## 7. Red y seguridad
 
-- **Cifrado en tránsito:** todo el tráfico entre el agente y el servicio viaja cifrado con TLS.
+- **Cifrado en tránsito:** todo el tráfico entre el agente y el servicio viaja cifrado con TLS. Cuando el origen o el destino es Amazon EFS, la ubicación puede usar además **TLS 1.2** para el tráfico NFS con el sistema de archivos. Es obligatorio si el EFS tiene una política que exige TLS o si la ubicación usa un rol de IAM o un punto de acceso de EFS.
 - **Cifrado en reposo:** depende del destino (cifrado de S3 o de EFS).
 - **Tipo de *endpoint* del servicio:** público, FIPS o de VPC. Con un *endpoint* de VPC (AWS PrivateLink), el tráfico del agente no atraviesa Internet. Se estudia en el documento 7.
-- **Permisos:** DataSync accede a S3 asumiendo un rol IAM, que debe limitarse al *bucket* y prefijo necesarios.
+- **Permisos:** DataSync accede a S3 asumiendo un rol IAM, que debe limitarse al *bucket* y prefijo necesarios. Con un EFS protegido por una política del sistema de archivos, DataSync también asume un rol para montarlo, y ese rol debe figurar en la política (véase el documento 7).
 - **Red local:** el agente solo necesita conexiones **salientes** hacia AWS (principalmente el puerto 443). No hay que abrir puertos entrantes desde Internet.
 
 ---
@@ -216,4 +220,6 @@ La salida de `describe-task-execution` incluye el estado, los bytes y ficheros t
 
 - AWS. *What is AWS DataSync?* <https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html>
 - AWS. *Do I need an AWS DataSync agent?* <https://docs.aws.amazon.com/datasync/latest/userguide/do-i-need-datasync-agent.html>
+- AWS. *Creating your AWS DataSync transfer location for Amazon EFS*. <https://docs.aws.amazon.com/datasync/latest/userguide/create-efs-location.html>
+- AWS. *CreateLocationEfs* (AWS DataSync API Reference). <https://docs.aws.amazon.com/datasync/latest/userguide/API_CreateLocationEfs.html>
 - AWS. *AWS DataSync pricing*. <https://aws.amazon.com/datasync/pricing/>

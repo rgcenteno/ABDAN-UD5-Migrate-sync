@@ -39,7 +39,8 @@ La arquitectura aplica **defensa en profundidad**, con controles en cuatro capas
 | Servicio             | Mecanismo                                                                  |
 | -------------------- | -------------------------------------------------------------------------- |
 | AWS CLI y Amazon S3  | HTTPS (TLS).                                                               |
-| AWS DataSync         | TLS entre el agente y el servicio.                                         |
+| AWS DataSync         | TLS entre el agente y el servicio; TLS 1.2 con Amazon EFS si se activa.    |
+| Amazon EFS           | TLS con el asistente de montaje (`mount -t efs -o tls`).                   |
 | AWS Transfer Family  | SSH (SFTP), TLS (FTPS) o firma y cifrado de mensajes (AS2). FTP no cifra.  |
 | Conexión entre redes | IPsec en la VPN; Direct Connect puede reforzarse con VPN o cifrado MACsec. |
 
@@ -77,6 +78,65 @@ La política es la misma con cualquier herramienta:
         --policy file://politica-tls.json
     ```
 
+#### Política del sistema de archivos de Amazon EFS
+
+En Amazon EFS, el equivalente a la política de *bucket* es la **política del sistema de archivos**. Mientras no se define ninguna, se aplica una política predeterminada que permite el acceso a **cualquier cliente anónimo** que llegue a un destino de montaje. Con una política propia se puede exigir TLS y limitar qué identidades IAM pueden montar el sistema de archivos. Es la que se usa en la [práctica corta](practica-datasync-efs-s3.md):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "SoloLabRoleDesdeDestinoDeMontaje",
+      "Effect": "Allow",
+      "Principal": { "AWS": "arn:aws:iam::<id-cuenta>:role/LabRole" },
+      "Action": [
+        "elasticfilesystem:ClientMount",
+        "elasticfilesystem:ClientWrite",
+        "elasticfilesystem:ClientRootAccess"
+      ],
+      "Resource": "arn:aws:elasticfilesystem:us-east-1:<id-cuenta>:file-system/<fs-id>",
+      "Condition": { "Bool": { "elasticfilesystem:AccessedViaMountTarget": "true" } }
+    },
+    {
+      "Sid": "DenegarSinTLS",
+      "Effect": "Deny",
+      "Principal": { "AWS": "*" },
+      "Action": "*",
+      "Resource": "arn:aws:elasticfilesystem:us-east-1:<id-cuenta>:file-system/<fs-id>",
+      "Condition": { "Bool": { "aws:SecureTransport": "false" } }
+    }
+  ]
+}
+```
+
+- **`ClientMount`, `ClientWrite` y `ClientRootAccess`** permiten montar, escribir y actuar como `root`. Sin `ClientRootAccess`, EFS trata al `root` del cliente como un usuario anónimo sin privilegios (*root squashing*).
+- **`elasticfilesystem:AccessedViaMountTarget`** limita el acceso a los clientes que llegan a través de un destino de montaje.
+- **`aws:SecureTransport`** con valor `false` en una denegación rechaza cualquier conexión sin TLS.
+
+Para que el cliente presente una identidad IAM, debe montar con el asistente de EFS (`amazon-efs-utils`) y las opciones `tls,iam`. En una instancia EC2 se usan las credenciales de su perfil de instancia:
+
+```bash
+sudo mount -t efs -o tls,iam <fs-id>:/ /mnt/efs
+```
+
+DataSync cumple la misma política si su ubicación EFS usa **TLS 1.2** y el rol autorizado (documento 3).
+
+=== "Consola AWS"
+
+    1. Abrir el sistema de archivos → pestaña **Política del sistema de archivos** (*File system policy*) → **Editar**.
+    2. Pegar la política en el editor y pulsar **Guardar**.
+
+=== "AWS CLI"
+
+    ```bash
+    # La política anterior guardada en politica-efs.json
+    aws efs put-file-system-policy --file-system-id <fs-id> \
+        --policy file://politica-efs.json
+    ```
+
+El grupo de seguridad del destino de montaje y la política del sistema de archivos se complementan: el primero decide qué equipos pueden llegar al puerto NFS (2049); la segunda, qué identidad puede montar y si debe hacerlo cifrando.
+
 ### 3.2. En reposo
 
 - **Amazon S3** cifra todos los objetos nuevos por defecto con **SSE-S3** (claves gestionadas por S3).
@@ -107,6 +167,7 @@ El principio de **mínimo privilegio** implica que cada servicio y cada usuario 
 - **DataSync** accede al *bucket* mediante un rol IAM. Ese rol debe limitarse al *bucket* y al prefijo de destino, y a las acciones necesarias (listar, leer, escribir).
 - **Transfer Family** asigna a cada usuario un rol y, opcionalmente, una **política de sesión** que lo restringe a su carpeta.
 - Las **políticas de bucket** pueden limitar el acceso a determinados roles, a un *endpoint* de VPC concreto (condición `aws:SourceVpce`) o a conexiones cifradas.
+- Las **políticas del sistema de archivos** de EFS limitan qué roles pueden montarlo y exigen TLS (apartado 3.1).
 - Las **políticas de clave de KMS** controlan quién puede cifrar y descifrar con cada clave.
 
 > **En el Learner Lab** no se pueden crear roles IAM; se utiliza el rol predefinido `LabRole`, que tiene permisos amplios. Por eso, la práctica de migración con DMS se realiza en la cuenta de empresa, donde se crea un rol específico para cada servicio con los permisos mínimos.
@@ -288,6 +349,8 @@ Estos registros constituyen la **evidencia** de que la transferencia se ha reali
 
 - AWS. *Protecting data with encryption* (Amazon S3 User Guide). <https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingEncryption.html>
 - AWS. *What is AWS DataSync?* <https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html>
+- AWS. *Using IAM to control access to file systems* (Amazon EFS User Guide). <https://docs.aws.amazon.com/efs/latest/ug/iam-access-control-nfs-efs.html>
+- AWS. *Mounting with IAM authorization* (Amazon EFS User Guide). <https://docs.aws.amazon.com/efs/latest/ug/mounting-IAM-option.html>
 - AWS. *What is AWS Transfer Family?* <https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html>
 - AWS. *Gateway endpoints for Amazon S3*. <https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html>
 - AWS. *What is AWS CloudTrail?* <https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html>
