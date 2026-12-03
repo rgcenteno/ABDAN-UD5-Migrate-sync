@@ -87,15 +87,20 @@ En Amazon EFS, el equivalente a la política de *bucket* es la **política del s
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "SoloLabRoleDesdeDestinoDeMontaje",
+      "Sid": "SoloRolesABDANDesdeDestinoDeMontaje",
       "Effect": "Allow",
-      "Principal": { "AWS": "arn:aws:iam::<id-cuenta>:role/LabRole" },
+      "Principal": {
+        "AWS": [
+          "arn:aws:iam::<id-cuenta>:role/ABDAN-EC2-EFS-S3",
+          "arn:aws:iam::<id-cuenta>:role/ABDAN-DataSync-EFS-S3"
+        ]
+      },
       "Action": [
         "elasticfilesystem:ClientMount",
         "elasticfilesystem:ClientWrite",
         "elasticfilesystem:ClientRootAccess"
       ],
-      "Resource": "arn:aws:elasticfilesystem:us-east-1:<id-cuenta>:file-system/<fs-id>",
+      "Resource": "arn:aws:elasticfilesystem:eu-south-2:<id-cuenta>:file-system/<fs-id>",
       "Condition": { "Bool": { "elasticfilesystem:AccessedViaMountTarget": "true" } }
     },
     {
@@ -103,13 +108,14 @@ En Amazon EFS, el equivalente a la política de *bucket* es la **política del s
       "Effect": "Deny",
       "Principal": { "AWS": "*" },
       "Action": "*",
-      "Resource": "arn:aws:elasticfilesystem:us-east-1:<id-cuenta>:file-system/<fs-id>",
+      "Resource": "arn:aws:elasticfilesystem:eu-south-2:<id-cuenta>:file-system/<fs-id>",
       "Condition": { "Bool": { "aws:SecureTransport": "false" } }
     }
   ]
 }
 ```
 
+- **`Principal`** enumera las identidades autorizadas: el rol de la instancia EC2 y el que asume DataSync.
 - **`ClientMount`, `ClientWrite` y `ClientRootAccess`** permiten montar, escribir y actuar como `root`. Sin `ClientRootAccess`, EFS trata al `root` del cliente como un usuario anónimo sin privilegios (*root squashing*).
 - **`elasticfilesystem:AccessedViaMountTarget`** limita el acceso a los clientes que llegan a través de un destino de montaje.
 - **`aws:SecureTransport`** con valor `false` en una denegación rechaza cualquier conexión sin TLS.
@@ -120,7 +126,7 @@ Para que el cliente presente una identidad IAM, debe montar con el asistente de 
 sudo mount -t efs -o tls,iam <fs-id>:/ /mnt/efs
 ```
 
-DataSync cumple la misma política si su ubicación EFS usa **TLS 1.2** y el rol autorizado (documento 3).
+DataSync cumple la misma política si su ubicación EFS usa **TLS 1.2** y asume el rol autorizado (documento 3).
 
 === "Consola AWS"
 
@@ -170,7 +176,7 @@ El principio de **mínimo privilegio** implica que cada servicio y cada usuario 
 - Las **políticas del sistema de archivos** de EFS limitan qué roles pueden montarlo y exigen TLS (apartado 3.1).
 - Las **políticas de clave de KMS** controlan quién puede cifrar y descifrar con cada clave.
 
-> **En el Learner Lab** no se pueden crear roles IAM; se utiliza el rol predefinido `LabRole`, que tiene permisos amplios. Por eso, la práctica de migración con DMS se realiza en la cuenta de empresa, donde se crea un rol específico para cada servicio con los permisos mínimos.
+> **En el Learner Lab** no se pueden crear roles IAM; se utiliza el rol predefinido `LabRole`, que tiene permisos amplios, y algunas acciones, como crear ubicaciones de EFS en DataSync, no están permitidas. Por eso, las dos prácticas de la unidad se realizan en la cuenta de empresa, donde cada servicio usa un rol específico con los permisos mínimos.
 
 ---
 

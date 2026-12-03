@@ -56,7 +56,7 @@ El flujo numerado en la figura es el siguiente:
 
 La mayoría de las transferencias necesitan un único agente. Para conjuntos con millones de ficheros se pueden asignar hasta cuatro agentes a una ubicación, o dividir el trabajo en varias tareas paralelas. Varios agentes **no** proporcionan alta disponibilidad: todos deben estar en línea para que la tarea arranque.
 
-> **En el Learner Lab** se trabajará con transferencias entre servicios de AWS (EFS → S3), que no requieren agente, en la [práctica corta de DataSync](practica-datasync-efs-s3.md).
+> En la [práctica corta de DataSync](practica-datasync-efs-s3.md) se trabajará con una transferencia entre servicios de AWS (EFS → S3), que no requiere agente. Se realiza en la cuenta de la empresa, porque el Learner Lab no permite crear ubicaciones de EFS en DataSync.
 
 ### 3.2. Tipos de ubicación
 
@@ -100,14 +100,14 @@ Cada ejecución pasa por las fases **Lanzamiento → Preparación → Transferen
 
 ## 6. Ejemplo: de Amazon EFS a Amazon S3
 
-Este ejemplo reproduce el escenario de la [práctica corta](practica-datasync-efs-s3.md). Requiere un sistema de ficheros EFS con un destino de montaje, un *bucket* S3 y un rol con permisos sobre el *bucket* (en el Learner Lab, `LabRole`).
+Este ejemplo reproduce el escenario de la [práctica corta](practica-datasync-efs-s3.md). Requiere un sistema de ficheros EFS con un destino de montaje, un *bucket* S3 y un rol que DataSync pueda asumir, con permisos sobre el *bucket* (en la práctica, el rol común `ABDAN-DataSync-EFS-S3`).
 
 === "Consola AWS"
 
     1. **DataSync → Transferencia de datos → Ubicaciones → Crear ubicación** (*Create location*).
         - **Tipo de ubicación**: **Sistema de archivos de Amazon EFS**. Elegir el sistema de archivos, la **subred** de un destino de montaje y un **grupo de seguridad** que permita el tráfico NFS (TCP 2049) hacia ese destino de montaje.
-        - **Cifrado en tránsito**: **TLS 1.2**. Si el EFS tiene una política que limita el acceso a un rol, indicar ese rol en **Rol de IAM** (en el Learner Lab, `LabRole`). Pulsar **Crear ubicación**.
-    2. Crear una segunda ubicación de tipo **Amazon S3**: *bucket* `$username-abdan-destino`, **Carpeta** `/datasync` y el **Rol de IAM** de acceso al *bucket* (en el Learner Lab, `LabRole`).
+        - **Cifrado en tránsito**: **TLS 1.2**. Si el EFS tiene una política que limita el acceso a un rol, indicar ese rol en **Rol de IAM**. Pulsar **Crear ubicación**.
+    2. Crear una segunda ubicación de tipo **Amazon S3**: *bucket* `$username-abdan-destino`, **Carpeta** `/datasync` y el **Rol de IAM** de acceso al *bucket*.
     3. **Tareas → Crear tarea** (*Create task*). Elegir **Elegir una ubicación existente** para el origen (EFS) y para el destino (S3).
     4. En **Configurar ajustes**:
         - **Nombre de la tarea**: `$username-abdan-efs-a-s3`.
@@ -130,13 +130,13 @@ Este ejemplo reproduce el escenario de la [práctica corta](practica-datasync-ef
         --efs-filesystem-arn arn:aws:elasticfilesystem:us-east-1:<cuenta>:file-system/<fs-id> \
         --ec2-config SubnetArn=arn:aws:ec2:us-east-1:<cuenta>:subnet/<subnet-id>,SecurityGroupArns=arn:aws:ec2:us-east-1:<cuenta>:security-group/<sg-id> \
         --in-transit-encryption TLS1_2 \
-        --file-system-access-role-arn arn:aws:iam::<cuenta>:role/LabRole
+        --file-system-access-role-arn arn:aws:iam::<cuenta>:role/ABDAN-DataSync-EFS-S3
 
     # 2. Ubicación de destino: S3
     aws datasync create-location-s3 \
         --s3-bucket-arn arn:aws:s3:::$username-abdan-destino \
         --subdirectory /datasync \
-        --s3-config BucketAccessRoleArn=arn:aws:iam::<cuenta>:role/LabRole
+        --s3-config BucketAccessRoleArn=arn:aws:iam::<cuenta>:role/ABDAN-DataSync-EFS-S3
 
     # 3. Tarea con verificación, transferencia incremental, filtro y programación diaria
     aws datasync create-task --name $username-abdan-efs-a-s3 \

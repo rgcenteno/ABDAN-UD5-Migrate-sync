@@ -260,7 +260,7 @@ La región de destino condiciona la latencia, el coste y el cumplimiento normati
 
 - **Residencia de los datos:** el Reglamento General de Protección de Datos (RGPD) exige garantías adicionales cuando los datos personales salen del Espacio Económico Europeo. Las regiones europeas (por ejemplo, `eu-south-2`, en España) facilitan su cumplimiento.
 - **Disponibilidad de servicios:** no todos los servicios ni todas sus funciones están disponibles en todas las regiones. Se debe consultar la lista de servicios por región.
-- **Entorno de prácticas:** el Learner Lab restringe las regiones utilizables (habitualmente `us-east-1` y `us-west-2`). En las prácticas se trabajará en ellas, aunque en un proyecto real se elegiría una región europea.
+- **Entorno de prácticas:** el Learner Lab restringe las regiones utilizables (habitualmente `us-east-1` y `us-west-2`), y los ejemplos de los apuntes usan `us-east-1`. Las prácticas de esta unidad se realizan en la cuenta de la empresa, en `eu-south-2`, como se haría en un proyecto real.
 
 ---
 
