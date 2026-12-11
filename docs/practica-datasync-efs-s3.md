@@ -29,20 +29,20 @@ Todos los recursos que cree se llaman `$username-abdan-<recurso>`, donde `$usern
 
 El profesorado ha creado estos recursos, que comparte toda la clase. No los cree ni los modifique: solo se seleccionan.
 
-| Recurso | Nombre | Uso en la práctica |
-| --- | --- | --- |
-| VPC | `vpc-abdan` (`10.0.0.0/16`) | Red de todos los recursos |
-| Rol de IAM y perfil de instancia | `ABDAN-EC2-EFS-S3` | Identidad de la instancia EC2: Session Manager y escritura en los *buckets* `*-abdan-copia-*` |
-| Rol de IAM | `ABDAN-DataSync-EFS-S3` | Identidad que asume DataSync para montar el EFS y escribir en los *buckets* `*-abdan-copia-*` |
-| Grupo de registros de CloudWatch | `/aws/datasync/abdan` | Registros de las tareas de DataSync |
+| Recurso                          | Nombre                      | Uso en la práctica                                                                            |
+| -------------------------------- | --------------------------- | --------------------------------------------------------------------------------------------- |
+| VPC                              | `vpc-abdan` (`10.0.0.0/16`) | Red de todos los recursos                                                                     |
+| Rol de IAM y perfil de instancia | `ABDAN-EC2-EFS-S3`          | Identidad de la instancia EC2: Session Manager y escritura en los *buckets* `*-abdan-copia-*` |
+| Rol de IAM                       | `ABDAN-DataSync-EFS-S3`     | Identidad que asume DataSync para montar el EFS y escribir en los *buckets* `*-abdan-copia-*` |
+| Grupo de registros de CloudWatch | `/aws/datasync/abdan`       | Registros de las tareas de DataSync                                                           |
 
 Las subredes de `vpc-abdan` que se usan son:
 
-| Subred           | CIDR          | Zona de disponibilidad              | Uso en la práctica                                                   |
-| ---------------- | ------------- | ----------------------------------- | -------------------------------------------------------------------- |
+| Subred           | CIDR          | Zona de disponibilidad                   | Uso en la práctica                                                 |
+| ---------------- | ------------- | ---------------------------------------- | ------------------------------------------------------------------ |
 | `PrivateSubnet`  | `10.0.2.0/24` | Primera zona (normalmente `eu-south-2a`) | Instancia EC2, destino de montaje del EFS e interfaces de DataSync |
-| `PrivateSubnet2` | `10.0.3.0/24` | Segunda zona                        | Destino de montaje del EFS                                           |
-| `PrivateSubnet3` | `10.0.4.0/24` | Tercera zona                        | Destino de montaje del EFS                                           |
+| `PrivateSubnet2` | `10.0.3.0/24` | Segunda zona                             | Destino de montaje del EFS                                         |
+| `PrivateSubnet3` | `10.0.4.0/24` | Tercera zona                             | Destino de montaje del EFS                                         |
 
 La instancia no necesita IP pública: se accede a ella con **Session Manager**, y sale a Internet a través del NAT Gateway de `vpc-abdan`. `PublicSubnet` no se utiliza.
 
@@ -65,7 +65,9 @@ Las reglas de salida se dejan con el valor predeterminado (todo el tráfico perm
 1. **EFS → Sistemas de archivos → Crear sistema de archivos → Personalizar** (*Customize*).
 2. **Nombre**: `$username-abdan-efs`. Mantenga el tipo **Regional** y el cifrado activado.
 3. En **Acceso a la red**, elija la VPC `vpc-abdan`. La consola propone un destino de montaje por zona de disponibilidad. Configúrelos según la tabla siguiente, quitando el grupo `default`.
-4. Cree el sistema de archivos y espere a que los destinos de montaje estén **Disponibles**. Anote el identificador `fs-…`.
+4. Sin copias de seguridad automáticas.
+5. Resto de configuraciones por defecto.
+6. Cree el sistema de archivos y espere a que los destinos de montaje estén **Disponibles**. Anote el identificador `fs-…`.
 
 | Zona de disponibilidad | ID de subred                                                   | Grupo de seguridad       |
 | ---------------------- | -------------------------------------------------------------- | ------------------------ |
@@ -112,10 +114,10 @@ Abra `$username-abdan-efs` → pestaña **Política del sistema de archivos** (*
 }
 ```
 
-| Declaración | Efecto |
-| --- | --- |
+| Declaración                           | Efecto                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SoloRolesABDANDesdeDestinoDeMontaje` | Solo los clientes que se identifican con `ABDAN-EC2-EFS-S3` (la instancia) o `ABDAN-DataSync-EFS-S3` (DataSync) y llegan a través de un destino de montaje pueden montar el EFS (`ClientMount`), escribir en él (`ClientWrite`) y actuar como `root` (`ClientRootAccess`). Cualquier otro cliente, incluido uno anónimo, queda fuera. |
-| `DenegarSinTLS` | Deniega cualquier acceso que no vaya cifrado con TLS. Una denegación explícita prevalece siempre sobre un permiso. |
+| `DenegarSinTLS`                       | Deniega cualquier acceso que no vaya cifrado con TLS. Una denegación explícita prevalece siempre sobre un permiso.                                                                                                                                                                                                                    |
 
 El grupo de seguridad decide **qué equipos** pueden llegar al puerto 2049; la política decide **qué identidad** puede montar el EFS y **cómo** (cifrado). Las dos capas se suman: como el rol de la instancia es común a la clase, es el grupo de seguridad el que impide que la instancia de otra persona llegue a su EFS.
 
@@ -124,20 +126,20 @@ El grupo de seguridad decide **qué equipos** pueden llegar al puerto 2049; la p
 
 ### Paso 3. Bucket S3
 
-En **S3 → Crear bucket**, en la región `eu-south-2`, cree `$username-abdan-copia-<id-cuenta>` con los valores predeterminados (bloqueo de acceso público activado y cifrado SSE-S3). Los roles comunes solo dan acceso a los *buckets* cuyo nombre contiene `-abdan-copia-`, por lo que el nombre debe seguir exactamente este patrón.
+En **S3 → Crear bucket**, en la región `eu-south-2` (espacio de nombres regional), cree `$username-abdan-copia-<id-cuenta>` con los valores predeterminados (bloqueo de acceso público activado y cifrado SSE-S3). Los roles comunes solo dan acceso a los *buckets* cuyo nombre contiene `-abdan-copia-`, por lo que el nombre debe seguir exactamente este patrón.
 
 ### Paso 4. Instancia EC2
 
 En **EC2 → Lanzar instancia**, cree `$username-abdan-ec2`:
 
-| Parámetro                                         | Valor                                                                          |
-| ------------------------------------------------- | ------------------------------------------------------------------------------ |
-| AMI                                               | Amazon Linux 2023                                                              |
-| Tipo                                              | `t3.micro`                                                                     |
-| Par de claves                                     | **Continuar sin un par de claves**                                             |
+| Parámetro                                         | Valor                                                                                            |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| AMI                                               | Amazon Linux 2023                                                                                |
+| Tipo                                              | `t3.micro`                                                                                       |
+| Par de claves                                     | **Continuar sin un par de claves**                                                               |
 | Red                                               | VPC `vpc-abdan`, subred `PrivateSubnet`, **Asignar automáticamente la IP pública**: Deshabilitar |
-| Grupo de seguridad                                | `$username-abdan-ec2-sg`                                                       |
-| Perfil de instancia de IAM (*Detalles avanzados*) | `ABDAN-EC2-EFS-S3`                                                             |
+| Grupo de seguridad                                | `$username-abdan-ec2-sg`                                                                         |
+| Perfil de instancia de IAM (*Detalles avanzados*) | `ABDAN-EC2-EFS-S3`                                                                               |
 
 El perfil `ABDAN-EC2-EFS-S3` hace que la instancia actúe con el rol del mismo nombre, que es uno de los dos que admite la política del EFS. También le da permiso para usar Session Manager.
 
@@ -190,7 +192,7 @@ Defina en la sesión las variables que usarán los pasos siguientes, sustituyend
 ```bash
 export AWS_DEFAULT_REGION=eu-south-2
 export username=<su-username>
-export BUCKET=$username-abdan-copia-<id-cuenta>
+export BUCKET=<nombre-bucket>
 ```
 
 Por último, compruebe que la política del EFS funciona: el mismo montaje **sin la opción `iam`** debe ser rechazado, porque el cliente se presenta como anónimo.
@@ -256,19 +258,19 @@ La política del EFS exige además TLS y una de las dos identidades autorizadas.
 
 ### Paso 10. Configurar los ajustes
 
-| Opción                         | Valor                                                     |
-| ------------------------------ | --------------------------------------------------------- |
-| Nombre de la tarea             | `$username-abdan-efs-a-s3`                                |
-| Contenido a analizar           | Todo                                                      |
-| Exclusiones                    | `*.tmp`                                                   |
-| Modo de la tarea               | Básico                                                    |
-| Modo de transferencia          | Transferir solo los datos que han cambiado                |
-| Verificación                   | Verificar solo los datos transferidos                     |
-| Archivos eliminados            | Desmarque **Conservar los archivos eliminados**           |
-| Programación                   | Sin programar (se ejecutará manualmente)                  |
-| Nivel de registro              | Registrar todos los objetos y archivos transferidos       |
-| Grupo de registros de CloudWatch | `/aws/datasync/abdan` (no use **Generar automáticamente**) |
-| Política de recursos de CloudWatch | No marque la casilla para crearla                     |
+| Opción                             | Valor                                                      |
+| ---------------------------------- | ---------------------------------------------------------- |
+| Nombre de la tarea                 | `$username-abdan-efs-a-s3`                                 |
+| Contenido a analizar               | Todo                                                       |
+| Exclusiones                        | `*.tmp`                                                    |
+| Modo de la tarea                   | Básico                                                     |
+| Modo de transferencia              | Transferir solo los datos que han cambiado                 |
+| Verificación                       | Verificar solo los datos transferidos                      |
+| Archivos eliminados                | Desmarque **Conservar los archivos eliminados**            |
+| Programación                       | Sin programar (se ejecutará manualmente)                   |
+| Nivel de registro                  | Registrar todos los objetos y archivos transferidos        |
+| Grupo de registros de CloudWatch   | `/aws/datasync/abdan` (no use **Generar automáticamente**) |
+| Política de recursos de CloudWatch | No marque la casilla para crearla                          |
 
 Pulse **Siguiente**, revise el resumen y pulse **Crear tarea**.
 
@@ -278,7 +280,7 @@ Pulse **Siguiente**, revise el resumen y pulse **Crear tarea**.
 ### Paso 11. Primera ejecución
 
 1. Seleccione la tarea → **Iniciar** → **Iniciar con valores predeterminados**.
-2. Abra la ejecución en la pestaña **Historial** y espere a que termine con estado **Correcto**. Pasa por las fases *Lanzamiento → Preparación → Transferencia → Verificación*.
+2. Abra la ejecución en la pestaña **Historial** y espere a que termine con estado **Listo**. Pasa por las fases *Lanzamiento → Preparación → Transferencia → Verificación*.
 3. Anote los **archivos transferidos**, los **datos transferidos** y los **archivos verificados**. La cifra puede superar ligeramente los 152 ficheros (los 151 iniciales más el albarán añadido en el paso 7), porque DataSync también contabiliza las carpetas.
 
 Compruebe el resultado desde la instancia:
@@ -318,10 +320,10 @@ Un documento PDF breve con:
 1. Captura del intento de montaje sin `iam` rechazado (paso 5).
 2. Capturas de la salida del paso 7 y de las dos ejecuciones de DataSync (pasos 11 y 12), donde se vean los ficheros transferidos y el resultado de la verificación.
 3. La respuesta a estas preguntas:
-    - ¿Qué diferencias has observado entre `aws s3 sync` y DataSync en cuanto a preparación, verificación e información de cada ejecución?
-    - ¿Por qué la tarea de DataSync no ha necesitado un agente?
-    - ¿Qué ocurriría si otra instancia de `vpc-abdan`, con el grupo `$username-abdan-ec2-sg` pero sin perfil de instancia, intentase montar el EFS? ¿Y la instancia de otra persona de la clase, que sí tiene el perfil `ABDAN-EC2-EFS-S3`? Indica qué capa de seguridad detiene cada intento.
-    - Si la tarea se programase cada noche y cambiasen 20 GB diarios, ¿cuál sería el coste mensual aproximado de DataSync en modo básico? Usa el precio de los apuntes.
+   - ¿Qué diferencias has observado entre `aws s3 sync` y DataSync en cuanto a preparación, verificación e información de cada ejecución?
+   - ¿Por qué la tarea de DataSync no ha necesitado un agente?
+   - ¿Qué ocurriría si otra instancia de `vpc-abdan`, con el grupo `$username-abdan-ec2-sg` pero sin perfil de instancia, intentase montar el EFS? ¿Y la instancia de otra persona de la clase, que sí tiene el perfil `ABDAN-EC2-EFS-S3`? Indica qué capa de seguridad detiene cada intento.
+   - Si la tarea se programase cada noche y cambiasen 20 GB diarios, ¿cuál sería el coste mensual aproximado de DataSync en modo básico? Usa el precio de los apuntes.
 
 ## Referencias
 
