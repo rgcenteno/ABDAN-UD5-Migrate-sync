@@ -29,10 +29,10 @@ Al finalizar la práctica, el alumnado será capaz de:
 - Un usuario de la cuenta de AWS de la empresa con permisos para IAM, EC2, RDS, DMS, Secrets Manager, S3 y CloudWatch.
 - Región **eu-south-2 (España)** en todos los pasos.
 - La infraestructura común de la cuenta, desplegada por el profesorado: la VPC `vpc-abdan` y el grupo de subredes de RDS `abdan-grupo-subredes-rds`.
-- El archivo `00-ud5.sql` y la carpeta `scripts/` que acompañan a este enunciado.
+- El archivo de volcado `00-ud5.sql` y el resto de contenido de la carpeta `scripts/` que podemos descargar de este [fichero comprimido](./scripts/scripts.zip).
 
 !!! warning "Versión del origen y costes"
-    El origen es **RDS for MySQL 8.4**, que DMS admite a partir de la versión 3.5.4 del motor. La lista de orígenes de DMS Schema Conversion solo nombra MySQL hasta la 8.0, aunque indica que admite todas las versiones de Amazon RDS que figuran como origen de DMS. Si la conversión no reconociese la versión, el profesorado indicará cómo continuar.
+    El origen es **RDS for MySQL 8.4**, que DMS admite a partir de la versión 3.5.4 del motor. La lista de orígenes de DMS Schema Conversion solo nombra MySQL hasta la 8.0, aunque indica que admite todas las versiones de Amazon RDS que figuran como origen de DMS.
 
     Todos los recursos de la práctica tienen coste. Siga el apartado 8 para eliminarlos al terminar.
 
@@ -71,12 +71,55 @@ DMS traslada datos, pero no el modelo relacional completo, y tampoco garantiza e
 
 La conversión automática se ajusta con estas **reglas de transformación**, incluidas en `reglas-conversion.json`:
 
-| Regla | Motivo |
-| --- | --- |
-| Columnas en minúsculas | `trabajadores` tiene columnas con mayúsculas (`salarioBruto`, `retencionIRPF`). En PostgreSQL obligarían a usar comillas en todas las consultas. |
-| `trabajadores.activo` → `SMALLINT` | `TINYINT(1)` podría convertirse en `BOOLEAN`, y la validación compararía `1` con `true`. |
-| Columnas `INT UNSIGNED` → `BIGINT` | El rango de un `INTEGER` de PostgreSQL no cubre el de un entero sin signo de MySQL. |
-| `usuario_sistema.last_date` → `TIMESTAMP(0)` | `DATETIME` de MySQL no guarda fracciones de segundo; así coinciden los valores al validar. |
+??? note "Ver fichero `reglas-conversion.json`"
+    ```js
+    {
+      "rules": [
+        {
+          "rule-id": 1, "rule-type": "transformation", "rule-name": "columnas-en-minusculas",
+          "rule-action": "convert-lowercase", "rule-target": "column",
+          "object-locator": { "schema-name": "ud5", "table-name": "%", "column-name": "%" }
+        },
+        {
+          "rule-id": 2, "rule-type": "transformation", "rule-name": "activo-smallint",
+          "rule-action": "change-data-type", "rule-target": "column",
+          "object-locator": { "schema-name": "ud5", "table-name": "trabajadores", "column-name": "activo" },
+          "data-type": { "type": "SMALLINT" }
+        },
+        {
+          "rule-id": 3, "rule-type": "transformation", "rule-name": "aux-countries-id-bigint",
+          "rule-action": "change-data-type", "rule-target": "column",
+          "object-locator": { "schema-name": "ud5", "table-name": "aux_countries", "column-name": "id" },
+          "data-type": { "type": "BIGINT" }
+        },
+        {
+          "rule-id": 4, "rule-type": "transformation", "rule-name": "producto-id-bigint",
+          "rule-action": "change-data-type", "rule-target": "column",
+          "object-locator": { "schema-name": "ud5", "table-name": "producto", "column-name": "id_producto" },
+          "data-type": { "type": "BIGINT" }
+        },
+        {
+          "rule-id": 5, "rule-type": "transformation", "rule-name": "id-country-bigint",
+          "rule-action": "change-data-type", "rule-target": "column",
+          "object-locator": { "schema-name": "ud5", "table-name": "%", "column-name": "id_country" },
+          "data-type": { "type": "BIGINT" }
+        },
+        {
+          "rule-id": 6, "rule-type": "transformation", "rule-name": "last-date-timestamp0",
+          "rule-action": "change-data-type", "rule-target": "column",
+          "object-locator": { "schema-name": "ud5", "table-name": "usuario_sistema", "column-name": "last_date" },
+          "data-type": { "type": "TIMESTAMP", "precision": 0 }
+        }
+      ]
+    }
+    ```
+
+| Regla                                        | Motivo                                                                                                                                           |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Columnas en minúsculas                       | `trabajadores` tiene columnas con mayúsculas (`salarioBruto`, `retencionIRPF`). En PostgreSQL obligarían a usar comillas en todas las consultas. |
+| `trabajadores.activo` → `SMALLINT`           | `TINYINT(1)` podría convertirse en `BOOLEAN`, y la validación compararía `1` con `true`.                                                         |
+| Columnas `INT UNSIGNED` → `BIGINT`           | El rango de un `INTEGER` de PostgreSQL no cubre el de un entero sin signo de MySQL.                                                              |
+| `usuario_sistema.last_date` → `TIMESTAMP(0)` | `DATETIME` de MySQL no guarda fracciones de segundo; así coinciden los valores al validar.                                                       |
 
 ## 5. Arquitectura
 
@@ -94,10 +137,10 @@ La práctica se realiza en `vpc-abdan` (`10.0.0.0/16`), que el profesorado manti
 
 Obtenga el identificador de la cuenta en el menú superior derecho; se usa en las políticas como `<id-cuenta>`. En **IAM > Roles > Create role**, cree estos roles:
 
-| Rol | Entidad de confianza | Permisos |
-| --- | --- | --- |
-| `$username-abdan-ud5-2-sc` | **Custom trust policy** (véase abajo) | Política insertada `sc-secretos-y-bucket` |
-| `$username-abdan-ud5-2-admin` | **AWS service > EC2** | Política administrada `AmazonSSMManagedInstanceCore` y política insertada `bucket-admin` |
+| Rol                           | Entidad de confianza                  | Permisos                                                                                 |
+| ----------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `$username-abdan-ud5-2-sc`    | **Custom trust policy** (véase abajo) | Política insertada `sc-secretos-y-bucket`                                                |
+| `$username-abdan-ud5-2-admin` | **AWS service > EC2**                 | Política administrada `AmazonSSMManagedInstanceCore` y política insertada `bucket-admin` |
 
 `$username-abdan-ud5-2-sc` es el rol que asume DMS Schema Conversion para leer los secretos con las credenciales de las bases de datos y para guardar sus resultados en el *bucket*. `$username-abdan-ud5-2-admin` es el rol de la instancia de administración: le permite usar Session Manager y leer los *scripts* del *bucket*.
 
@@ -183,17 +226,18 @@ En **VPC > Security groups**, cree estos grupos en `vpc-abdan`. Cree primero `$u
 
 ### Paso 3. Crear el bucket y subir los ficheros
 
-1. En **S3 > Create bucket**, cree `$username-abdan-migracion-<id-cuenta>` con estos valores:
+1. En **S3 > Create bucket**, cree el bucket con prefijo `$username-abdan-migracion` con estos valores:
 
-    | Parámetro               | Valor                                   |
-    | ----------------------- | --------------------------------------- |
-    | Bucket type             | General purpose                         |
-    | Object Ownership        | ACLs disabled                           |
-    | Block all public access | Activado                                |
-    | Bucket Versioning       | **Enable** (lo exige DMS Schema Conversion) |
-    | Default encryption      | SSE-S3                                  |
+   | Parámetro               | Valor                                       |
+   | ----------------------- | ------------------------------------------- |
+   | Espacio de nombres      | Espacio de nombres regional                 |
+   | Object Ownership        | ACLs disabled                               |
+   | Block all public access | Activado                                    |
+   | Bucket Versioning       | **Enable** (lo exige DMS Schema Conversion) |
+   | Default encryption      | SSE-S3                                      |
 
 2. Descargue en su equipo el paquete de certificados de la región: `https://truststore.pki.rds.amazonaws.com/eu-south-2/eu-south-2-bundle.pem`.
+
 3. Suba al *bucket* `00-ud5.sql` y `eu-south-2-bundle.pem` bajo el prefijo `entrada/`, y el contenido de `scripts/` bajo el prefijo `scripts/`. El prefijo `sc/` lo utilizará DMS Schema Conversion.
 
 ## Parte II. Bases de datos e instancia de replicación (40 minutos)
@@ -240,41 +284,42 @@ En **RDS > Databases > Create database**, elija **Full configuration** y **MySQL
 
 En **Create database**, elija **Full configuration** y **PostgreSQL**:
 
-| Parámetro                                  | Valor                                            |
-| ------------------------------------------ | ------------------------------------------------ |
+| Parámetro                                  | Valor                                              |
+| ------------------------------------------ | -------------------------------------------------- |
 | Engine version                             | PostgreSQL 17 (última versión secundaria ofrecida) |
-| Template                                   | Dev/Test                                         |
-| Deployment                                 | Single-AZ, una instancia                         |
-| DB instance identifier                     | `$username-abdan-postgres`                       |
-| Master username                            | `adminud5`                                       |
-| Credentials                                | Self managed                                     |
-| Instance class                             | `db.t3.micro`                                    |
-| Storage                                    | General Purpose, 20 GiB, sin autoescalado        |
-| VPC y DB subnet group                      | `vpc-abdan` y `abdan-grupo-subredes-rds`         |
-| Public access                              | No                                               |
-| VPC security group                         | `$username-abdan-postgres-sg` (retire `default`) |
-| Initial database name                      | `ud5`                                            |
-| Encryption                                 | Activado, clave `aws/rds`                        |
-| Enhanced Monitoring y Performance Insights | Desactivados                                     |
-| Deletion protection                        | Desactivado                                      |
+| Template                                   | Dev/Test                                           |
+| Deployment                                 | Single-AZ, una instancia                           |
+| DB instance identifier                     | `$username-abdan-postgres`                         |
+| Master username                            | `adminud5`                                         |
+| Credentials                                | Self managed                                       |
+| Instance class                             | `db.t3.micro`                                      |
+| Storage                                    | General Purpose, 20 GiB, sin autoescalado          |
+| VPC y DB subnet group                      | `vpc-abdan` y `abdan-grupo-subredes-rds`           |
+| Public access                              | No                                                 |
+| VPC security group                         | `$username-abdan-postgres-sg` (retire `default`)   |
+| Initial database name                      | `ud5`                                              |
+| Encryption                                 | Activado, clave `aws/rds`                          |
+| Enhanced Monitoring y Performance Insights | Desactivados                                       |
+| Deletion protection                        | Desactivado                                        |
 
 No hace falta un grupo de parámetros propio: en RDS for PostgreSQL 17, el grupo predeterminado ya rechaza las conexiones sin TLS (`rds.force_ssl = 1`).
 
 ### Paso 7. Preparar DMS: grupo de subredes, instancia de replicación y certificado
 
 1. En **DMS > Subnet groups**, cree `$username-abdan-dms-subredes` en `vpc-abdan` con las tres subredes privadas. DMS no puede usar el grupo de subredes de RDS: necesita uno propio, que compartirán DMS Schema Conversion y la instancia de replicación.
+
 2. En **DMS > Provisioned instances > Create replication instance**, cree la instancia:
 
-    | Parámetro                | Valor                                       |
-    | ------------------------ | ------------------------------------------- |
-    | Name                     | `$username-abdan-dms-ri`                    |
-    | Instance class           | `dms.t3.small`                              |
-    | Engine version           | La predeterminada, siempre 3.5.4 o superior |
-    | High Availability        | Dev or test workload (Single-AZ)            |
-    | Allocated storage        | 50 GiB                                      |
-    | Replication subnet group | `$username-abdan-dms-subredes`              |
-    | Public accessible        | Desactivado                                 |
-    | VPC security group       | `$username-abdan-dms-sg`                    |
+   | Parámetro                | Valor                                       |
+   | ------------------------ | ------------------------------------------- |
+   | Name                     | `$username-abdan-dms-ri`                    |
+   | Instance class           | `dms.t3.small`                              |
+   | Engine version           | La predeterminada, siempre 3.5.4 o superior |
+   | High Availability        | Dev or test workload (Single-AZ)            |
+   | Allocated storage        | 50 GiB                                      |
+   | Replication subnet group | `$username-abdan-dms-subredes`              |
+   | Public accessible        | Desactivado                                 |
+   | VPC security group       | `$username-abdan-dms-sg`                    |
 
 3. En **DMS > Certificates > Import certificate**, importe `eu-south-2-bundle.pem` desde su equipo con el identificador `$username-abdan-rds-ca`. Lo usarán los proveedores de datos y los *endpoints* para validar el certificado de las bases de datos.
 
@@ -397,39 +442,39 @@ Deje la rotación automática desactivada: la práctica dura una sesión.
 
 1. En **DMS > Instance profiles > Create instance profile**, configure:
 
-    | Parámetro                  | Valor                                                                                         |
-    | -------------------------- | --------------------------------------------------------------------------------------------- |
-    | Name                       | `$username-abdan-sc-perfil`                                                                   |
-    | Network type               | IPv4                                                                                          |
-    | Virtual private cloud      | `vpc-abdan`                                                                                   |
-    | Subnet group               | `$username-abdan-dms-subredes`                                                                |
-    | VPC security groups        | `$username-abdan-dms-sg`                                                                      |
-    | Publicly accessible        | Desactivado                                                                                   |
-    | Schema conversion settings | *Bucket* `$username-abdan-migracion-<id-cuenta>`, carpeta `sc`, rol `$username-abdan-ud5-2-sc` |
+   | Parámetro                  | Valor                                                                                          |
+   | -------------------------- | ---------------------------------------------------------------------------------------------- |
+   | Name                       | `$username-abdan-sc-perfil`                                                                    |
+   | Network type               | IPv4                                                                                           |
+   | Virtual private cloud      | `vpc-abdan`                                                                                    |
+   | Subnet group               | `$username-abdan-dms-subredes`                                                                 |
+   | VPC security groups        | `$username-abdan-dms-sg`                                                                       |
+   | Publicly accessible        | Desactivado                                                                                    |
+   | Schema conversion settings | *Bucket* `$username-abdan-migracion-<id-cuenta>`, carpeta `sc`, rol `$username-abdan-ud5-2-sc` |
 
 2. En **DMS > Data providers > Create data provider**, cree los dos proveedores introduciendo los datos manualmente:
 
-    | Parámetro      | Origen                                | Destino                                  |
-    | -------------- | ------------------------------------- | ---------------------------------------- |
-    | Name           | `$username-abdan-proveedor-mysql`     | `$username-abdan-proveedor-postgres`     |
-    | Engine type    | MySQL                                 | PostgreSQL                               |
-    | Server name    | *Endpoint* de `$username-abdan-mysql` | *Endpoint* de `$username-abdan-postgres` |
-    | Port           | 3306                                  | 5432                                     |
-    | Database name  | —                                     | `ud5`                                    |
-    | SSL mode       | `verify-full`                         | `verify-full`                            |
-    | CA certificate | `$username-abdan-rds-ca`              | `$username-abdan-rds-ca`                 |
+   | Parámetro      | Origen                                | Destino                                  |
+   | -------------- | ------------------------------------- | ---------------------------------------- |
+   | Name           | `$username-abdan-proveedor-mysql`     | `$username-abdan-proveedor-postgres`     |
+   | Engine type    | MySQL                                 | PostgreSQL                               |
+   | Server name    | *Endpoint* de `$username-abdan-mysql` | *Endpoint* de `$username-abdan-postgres` |
+   | Port           | 3306                                  | 5432                                     |
+   | Database name  | —                                     | `ud5`                                    |
+   | SSL mode       | `verify-full`                         | `verify-full`                            |
+   | CA certificate | `$username-abdan-rds-ca`              | `$username-abdan-rds-ca`                 |
 
 ### Paso 13. Crear el proyecto de migración
 
 En **DMS > Migration projects > Create migration project**, configure:
 
-| Parámetro            | Valor                                                                                                 |
-| -------------------- | ----------------------------------------------------------------------------------------------------- |
-| Name                 | `$username-abdan-sc-proyecto`                                                                         |
-| Instance profile     | `$username-abdan-sc-perfil`                                                                           |
-| Source               | `$username-abdan-proveedor-mysql`, secreto `$username-abdan-sc-origen`, rol `$username-abdan-ud5-2-sc` |
+| Parámetro            | Valor                                                                                                      |
+| -------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Name                 | `$username-abdan-sc-proyecto`                                                                              |
+| Instance profile     | `$username-abdan-sc-perfil`                                                                                |
+| Source               | `$username-abdan-proveedor-mysql`, secreto `$username-abdan-sc-origen`, rol `$username-abdan-ud5-2-sc`     |
 | Target               | `$username-abdan-proveedor-postgres`, secreto `$username-abdan-sc-destino`, rol `$username-abdan-ud5-2-sc` |
-| Transformation rules | Editor JSON con el contenido de `reglas-conversion.json`                                              |
+| Transformation rules | Editor JSON con el contenido de `reglas-conversion.json`                                                   |
 
 ```json
 --8<-- "docs/scripts/reglas-conversion.json"
@@ -448,20 +493,24 @@ Antes de crear el proyecto, revise cada regla y relaciónela con la tabla del ap
 ### Paso 15. Convertir, revisar y aplicar el esquema
 
 1. Con el esquema `ud5` marcado en el panel del origen, elija **Actions > Convert** y confirme.
+
 2. En el panel del destino, despliegue el esquema `ud5` convertido y revise el código de cada tabla. Compruebe que se han aplicado las reglas:
 
-    | Tabla                       | Columna                         | Resultado esperado    |
-    | --------------------------- | ------------------------------- | --------------------- |
-    | `trabajadores`              | `salariobruto`, `retencionirpf` | Nombres en minúsculas |
-    | `trabajadores`              | `activo`                        | `SMALLINT`            |
-    | `aux_countries`             | `id`                            | `BIGINT`              |
-    | `producto`                  | `id_producto`                   | `BIGINT`              |
-    | `proveedor`, `trabajadores` | `id_country`                    | `BIGINT`              |
-    | `usuario_sistema`           | `last_date`                     | `TIMESTAMP(0)`        |
+   | Tabla                       | Columna                         | Resultado esperado    |
+   | --------------------------- | ------------------------------- | --------------------- |
+   | `trabajadores`              | `salariobruto`, `retencionirpf` | Nombres en minúsculas |
+   | `trabajadores`              | `activo`                        | `SMALLINT`            |
+   | `aux_countries`             | `id`                            | `BIGINT`              |
+   | `producto`                  | `id_producto`                   | `BIGINT`              |
+   | `proveedor`, `trabajadores` | `id_country`                    | `BIGINT`              |
+   | `usuario_sistema`           | `last_date`                     | `TIMESTAMP(0)`        |
 
 3. Compruebe también cómo se han convertido el atributo `AUTO_INCREMENT`, las claves `UNIQUE` y las claves ajenas.
+
 4. Si alguna regla no se ha aplicado, modifique el proyecto (**Modify > Transformation rules**), guarde los cambios y repita la conversión.
+
 5. Marque el esquema `ud5` en el panel del destino y elija **Actions > Save as SQL**. El código convertido se guarda en el prefijo `sc/` del *bucket*.
+
 6. Con el esquema `ud5` todavía marcado en el panel del destino, elija **Actions > Apply changes** y confirme con **Apply**.
 
 Desde `$username-abdan-admin`, descargue el código convertido como evidencia y compruebe que las tablas existen con los tipos esperados:
@@ -590,12 +639,14 @@ En **Table statistics** deben figurar los cambios: `log` (1 inserción y 1 elimi
 En un sistema real, la aplicación permanecería detenida desde el inicio de este paso.
 
 1. Confirme que no se producen escrituras en el origen y que todas las tablas continúan en **Validated**.
+
 2. Detenga la tarea con **Actions > Stop**.
+
 3. Consulte los posibles fallos de validación, cuyo resultado debe ser cero:
 
-    ```bash
-    pg -c "SELECT count(*) FROM awsdms_control.awsdms_validation_failures_v1;"
-    ```
+   ```bash
+   pg -c "SELECT count(*) FROM awsdms_control.awsdms_validation_failures_v1;"
+   ```
 
 4. Restablezca las claves ajenas y ajuste las secuencias:
 
@@ -649,29 +700,29 @@ aws s3 cp evidencias/ s3://$BUCKET/evidencias/ --recursive
 
 Marque cada control únicamente cuando disponga de la evidencia indicada.
 
-| Control                                                                         | Evidencia exigida                                                         | Paso          | Comprobado |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |:-------------:|:----------:|
-| Los datos viajan cifrados con TLS.                                              | Proveedores y *endpoints* en `verify-full`, conexión sin TLS rechazada y consultas de sesiones TLS de DMS | 10, 12, 16, 18 | ☐ |
-| Los datos están cifrados en reposo.                                             | Las dos instancias con **Encryption: Enabled** y el *bucket* con SSE-S3   | 3, 5, 6       | ☐          |
-| Los roles y usuarios tienen solo los permisos necesarios.                       | Políticas de los roles `$username-abdan-ud5-2-*` y privilegios de `dms_user`, `sc_user` y `dms_target` | 1, 9, 10, 15 | ☐ |
-| Los recursos no están expuestos a Internet.                                     | **Public access: No** en RDS y DMS, e instancia de administración sin IP pública | 5, 6, 7, 8 | ☐          |
-| Los registros de la migración se envían a CloudWatch.                           | Grupo de registros de la tarea con la carga y el CDC                      | 18            | ☐          |
-| La integridad final se ha verificado con recuentos y sumas de comprobación.     | Tablas en **Validated**, cero fallos y `diff` sin diferencias             | 18, 20, 21    | ☐          |
+| Control                                                                     | Evidencia exigida                                                                                         | Paso           | Comprobado |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |:--------------:|:----------:|
+| Los datos viajan cifrados con TLS.                                          | Proveedores y *endpoints* en `verify-full`, conexión sin TLS rechazada y consultas de sesiones TLS de DMS | 10, 12, 16, 18 | ☐          |
+| Los datos están cifrados en reposo.                                         | Las dos instancias con **Encryption: Enabled** y el *bucket* con SSE-S3                                   | 3, 5, 6        | ☐          |
+| Los roles y usuarios tienen solo los permisos necesarios.                   | Políticas de los roles `$username-abdan-ud5-2-*` y privilegios de `dms_user`, `sc_user` y `dms_target`    | 1, 9, 10, 15   | ☐          |
+| Los recursos no están expuestos a Internet.                                 | **Public access: No** en RDS y DMS, e instancia de administración sin IP pública                          | 5, 6, 7, 8     | ☐          |
+| Los registros de la migración se envían a CloudWatch.                       | Grupo de registros de la tarea con la carga y el CDC                                                      | 18             | ☐          |
+| La integridad final se ha verificado con recuentos y sumas de comprobación. | Tablas en **Validated**, cero fallos y `diff` sin diferencias                                             | 18, 20, 21     | ☐          |
 
 ## 7. Resolución de problemas
 
-| Síntoma                                          | Causa probable                                | Actuación |
-| ------------------------------------------------ | --------------------------------------------- | --------- |
-| No se conecta Session Manager                    | Sin salida a Internet o sin permisos          | Compruebe que la instancia está en `PrivateSubnet` y que usa el perfil `$username-abdan-ud5-2-admin`. |
-| **Launch schema conversion** o **Assess** fallan | Red, secreto o rol del proyecto               | Revise que `$username-abdan-mysql-sg` y `$username-abdan-postgres-sg` admiten `$username-abdan-dms-sg`, el nombre de los secretos y la política del rol `$username-abdan-ud5-2-sc`. Consulte el grupo de registros `dms-tasks-sct*` en CloudWatch. |
-| No se aplica una regla de transformación         | Patrón o nombre de columna incorrecto         | Compruebe el nombre exacto en el panel del origen, modifique el proyecto y repita **Convert**. |
-| `dnf` agota el tiempo de espera                  | Sin ruta al NAT Gateway                       | Compruebe que la subred usa la tabla `vpc-abdan-private-rt`. |
-| Falla la prueba de conexión por tiempo de espera | Grupo de seguridad                            | Compruebe las entradas desde `$username-abdan-dms-sg`. |
-| Error de certificado                             | Certificado o nombre de servidor incorrecto   | Use `$username-abdan-rds-ca` y el *endpoint* exacto de la consola. |
+| Síntoma                                          | Causa probable                                | Actuación                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------ | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No se conecta Session Manager                    | Sin salida a Internet o sin permisos          | Compruebe que la instancia está en `PrivateSubnet` y que usa el perfil `$username-abdan-ud5-2-admin`.                                                                                                                                                                                              |
+| **Launch schema conversion** o **Assess** fallan | Red, secreto o rol del proyecto               | Revise que `$username-abdan-mysql-sg` y `$username-abdan-postgres-sg` admiten `$username-abdan-dms-sg`, el nombre de los secretos y la política del rol `$username-abdan-ud5-2-sc`. Consulte el grupo de registros `dms-tasks-sct*` en CloudWatch.                                                 |
+| No se aplica una regla de transformación         | Patrón o nombre de columna incorrecto         | Compruebe el nombre exacto en el panel del origen, modifique el proyecto y repita **Convert**.                                                                                                                                                                                                     |
+| `dnf` agota el tiempo de espera                  | Sin ruta al NAT Gateway                       | Compruebe que la subred usa la tabla `vpc-abdan-private-rt`.                                                                                                                                                                                                                                       |
+| Falla la prueba de conexión por tiempo de espera | Grupo de seguridad                            | Compruebe las entradas desde `$username-abdan-dms-sg`.                                                                                                                                                                                                                                             |
+| Error de certificado                             | Certificado o nombre de servidor incorrecto   | Use `$username-abdan-rds-ca` y el *endpoint* exacto de la consola.                                                                                                                                                                                                                                 |
 | Error de autenticación de MySQL                  | Complemento de autenticación                  | En MySQL 8.4, `mysql_native_password` está desactivado por defecto. Ponga el parámetro `mysql_native_password` a `ON` en `$username-abdan-mysql84-params`, reinicie la instancia, ejecute `ALTER USER 'dms_user'@'10.0.%' IDENTIFIED WITH mysql_native_password BY '<clave>';` y repita la prueba. |
-| Tabla en **Table error**                         | Tabla no creada o columna distinta            | Revise el registro de la tarea, la regla de minúsculas de la tarea y el esquema aplicado en el paso 15. |
-| Tabla en error por clave ajena                   | No se ejecutó `02-destino-preparar-carga.sql` | Detenga la tarea, ejecute el script y use **Restart** en la tarea. |
-| Falla el CDC por el registro binario             | Parámetros no aplicados o copias desactivadas | Revise los pasos 4 y 5, reinicie `$username-abdan-mysql` y compruebe la retención. |
+| Tabla en **Table error**                         | Tabla no creada o columna distinta            | Revise el registro de la tarea, la regla de minúsculas de la tarea y el esquema aplicado en el paso 15.                                                                                                                                                                                            |
+| Tabla en error por clave ajena                   | No se ejecutó `02-destino-preparar-carga.sql` | Detenga la tarea, ejecute el script y use **Restart** en la tarea.                                                                                                                                                                                                                                 |
+| Falla el CDC por el registro binario             | Parámetros no aplicados o copias desactivadas | Revise los pasos 4 y 5, reinicie `$username-abdan-mysql` y compruebe la retención.                                                                                                                                                                                                                 |
 
 ## 8. Limpieza de recursos
 
@@ -693,11 +744,11 @@ Entregue una memoria en PDF con:
 1. La lista de comprobación completada y las capturas exigidas, sin contraseñas ni valores secretos.
 2. El informe de evaluación de DMS Schema Conversion, el código convertido (`evidencias/sc/`) y los archivos `final-mysql.tsv` y `final-postgres.tsv`.
 3. La respuesta razonada a estas cuestiones:
-    - ¿Qué elementos de acción mostró el informe de evaluación? Para cada regla de transformación, indique qué tipo habría generado la conversión sin ella y qué consecuencia habría tenido en la validación o en las consultas.
-    - ¿Por qué se retiran las claves ajenas antes de la carga y se restablecen después de detener la tarea?
-    - ¿Por qué la tarea de DMS necesita su propia regla de minúsculas, si ya la aplicó DMS Schema Conversion?
-    - El secreto de destino usa el usuario maestro `adminud5`. ¿Por qué lo exige DMS Schema Conversion y qué medidas compensan ese privilegio elevado?
-    - En esta práctica no se ha configurado ninguna notificación de errores. Describa qué servicios usaría para recibir un correo si la tarea fallase, con ayuda del apartado [Eventos y notificaciones](07-seguridad-monitorizacion-auditoria.md#62-eventos-y-notificaciones).
+   - ¿Qué elementos de acción mostró el informe de evaluación? Para cada regla de transformación, indique qué tipo habría generado la conversión sin ella y qué consecuencia habría tenido en la validación o en las consultas.
+   - ¿Por qué se retiran las claves ajenas antes de la carga y se restablecen después de detener la tarea?
+   - ¿Por qué la tarea de DMS necesita su propia regla de minúsculas, si ya la aplicó DMS Schema Conversion?
+   - El secreto de destino usa el usuario maestro `adminud5`. ¿Por qué lo exige DMS Schema Conversion y qué medidas compensan ese privilegio elevado?
+   - En esta práctica no se ha configurado ninguna notificación de errores. Describa qué servicios usaría para recibir un correo si la tarea fallase, con ayuda del apartado [Eventos y notificaciones](07-seguridad-monitorizacion-auditoria.md#62-eventos-y-notificaciones).
 
 ## Referencias
 
