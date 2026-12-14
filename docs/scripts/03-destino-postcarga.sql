@@ -1,6 +1,6 @@
 -- =====================================================================
 -- 03-destino-postcarga.sql
--- Se ejecuta en Aurora PostgreSQL como adminud5 DESPUÉS de detener la
+-- Se ejecuta en RDS for PostgreSQL como adminud5 DESPUÉS de detener la
 -- tarea de DMS (corte).
 --  1. Restablece las claves ajenas guardadas por 02-destino-preparar-carga.sql.
 --  2. Ajusta las secuencias de las columnas autoincrementales al valor

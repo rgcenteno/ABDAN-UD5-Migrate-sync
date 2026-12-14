@@ -1,6 +1,6 @@
 -- =====================================================================
 -- 02-destino-preparar-carga.sql
--- Se ejecuta en Aurora PostgreSQL como adminud5 DESPUÉS de aplicar el
+-- Se ejecuta en RDS for PostgreSQL como adminud5 DESPUÉS de aplicar el
 -- esquema convertido y ANTES de iniciar la tarea de DMS.
 --  1. Concede a dms_target los permisos mínimos sobre las tablas de ud5.
 --  2. Guarda la definición de las claves ajenas creadas por la conversión

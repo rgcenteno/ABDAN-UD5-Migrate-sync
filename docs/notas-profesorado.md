@@ -168,45 +168,48 @@ aws logs describe-resource-policies --region eu-south-2 --query 'length(resource
 
 ## Práctica de DMS: estado de la validación
 
-Revisión del 30 de noviembre de 2026: la práctica pasa a la cuenta de empresa y la conversión del esquema se hace con DMS Schema Conversion.
+Revisión del 14 de diciembre de 2026: la práctica se reduce a unas 2 h 45 min (21 pasos). El destino pasa a ser **RDS for PostgreSQL 17** y se retiran el *bucket* con SSE-KMS y política de TLS, CloudTrail, EventBridge con SNS, el panel y la alarma de CloudWatch, la tarea de prueba de fallo y la retirada de accesos. Esos temas siguen en los apuntes (07) y en una cuestión de la entrega.
 
 | Elemento | Estado |
 |---|---|
-| Scripts PostgreSQL 01, 02 y 03 | Ejecutados en PostgreSQL 16 local sobre un esquema equivalente al convertido: se retiran y restablecen las 6 claves ajenas y se ajustan las secuencias, tanto de identidad como con `DEFAULT nextval(...)`. |
-| Script PostgreSQL 05 y fórmula de las sumas | Contrastados en la versión anterior. `activo` se convierte ahora a `int` antes de pasar a texto, por si la conversión lo dejase como `BOOLEAN`. |
+| Scripts PostgreSQL 01, 02 y 03 | Ejecutados en PostgreSQL 16 local sobre un esquema equivalente al convertido: se retiran y restablecen las 6 claves ajenas y se ajustan las secuencias, tanto de identidad como con `DEFAULT nextval(...)`. Válidos para RDS for PostgreSQL: no usan nada propio de Aurora. |
+| Script PostgreSQL 05 y fórmula de las sumas | Contrastados en la versión anterior. `activo` se convierte a `int` antes de pasar a texto, por si la conversión lo dejase como `BOOLEAN`. |
 | Scripts MySQL (00, 04 y 06) | **No ejecutados**: no se dispuso de un servidor MySQL. |
-| Pasos de consola, DMS y DMS Schema Conversion | **No ejecutados en AWS.** Basados en la documentación oficial consultada el 30 de noviembre de 2026. |
+| Pasos de consola, DMS y DMS Schema Conversion | **No ejecutados en AWS.** Basados en la documentación oficial consultada el 14 de diciembre de 2026. |
 
 Se recomienda realizar una ejecución piloto completa antes de utilizarla con el alumnado.
 
+## Preparación de la cuenta para la práctica de DMS
+
+- **Roles de servicio de DMS.** `dms-vpc-role` (`AmazonDMSVPCManagementRole`) y `dms-cloudwatch-logs-role` (`AmazonDMSCloudWatchLogsRole`) tienen nombre fijo y son uno por cuenta. Créelos antes de la sesión si no existen: el alumnado solo comprueba que están.
+- **Permisos del alumnado.** Crean sus propios roles `$username-abdan-ud5-2-*`, por lo que necesitan `iam:CreateRole`, `iam:PutRolePolicy`, `iam:AttachRolePolicy` y `iam:PassRole` sobre esos roles (hacia `dms.amazonaws.com` y `ec2.amazonaws.com`). La consola crea automáticamente el perfil de instancia de `$username-abdan-ud5-2-admin`.
+- **Red.** `vpc-abdan` con NAT Gateway y endpoint de puerta de enlace de S3, y `abdan-grupo-subredes-rds` con las tres subredes privadas.
+
 ## Puntos que debe confirmar la ejecución piloto
 
-1. **Red de DMS Schema Conversion.** La documentación solo exige que el perfil de instancia alcance las bases de datos. En `vpc-abdan`, Secrets Manager se alcanza por el NAT Gateway y S3 por el endpoint de puerta de enlace. Si **Launch schema conversion** falla, revise el grupo de registros `dms-tasks-sct*`.
-2. **Campos de la consola.** La ubicación de **Schema conversion settings** (bucket y rol) figura en el perfil de instancia según la documentación de guardado de SQL; en la CLI se indica en el proyecto. Confirme dónde aparece en la consola actual.
-3. **Resultado de la conversión.** Compruebe en el piloto qué tipos y qué tratamiento de `AUTO_INCREMENT` genera la conversión sin reglas, para orientar la cuestión de la memoria, y que las reglas `change-data-type` se aplican con los nombres de tipo indicados (`SMALLINT`, `BIGINT`, `TIMESTAMP` con precisión 0).
-4. **Aplicación sobre el esquema.** El esquema `ud5` no existe antes del paso 21; lo crea DMS Schema Conversion con el usuario `adminud5`. Compruebe que `dms_target` puede crear `awsdms_control` y que la validación no encuentra diferencias.
-5. **MySQL 8.4 como origen de DMS Schema Conversion (riesgo principal).** La lista de orígenes de Schema Conversion nombra MySQL 5.5 a 8.0, pero una nota indica que admite todas las versiones de RDS que figuran como origen de DMS, que incluyen RDS for MySQL 8.4 (DMS 3.5.4 o superior). Confírmelo en el piloto. Si la evaluación o la conversión no reconocen la versión, la alternativa es crear el origen con MySQL 8.0 (con cargo de RDS Extended Support) y el grupo de parámetros `mysql8.0`. Revise también el CDC con RDS for MySQL 8.4: la página de MySQL como origen de DMS menciona 5.6, 5.7 y 8.0 para CDC en RDS.
-6. **Autenticación.** En RDS for MySQL 8.4, `mysql_native_password` está desactivado por defecto. Si DMS no acepta `caching_sha2_password`, el apartado 8 indica cómo activarlo en el grupo de parámetros.
-7. **Evento de fallo.** La categoría `Failure` procede de las tablas de eventos de DMS, pero el ejemplo publicado es de un evento `StateChange`. Si no llega el correo, amplíe temporalmente el patrón eliminando `detail` y examine el evento real.
-8. **Tiempo.** La conversión añade unos 45 minutos. Puede dividir la práctica tras el paso 21, deteniendo las instancias de RDS.
-
-9. **Cuenta compartida.** El alumnado usa el registro común `abdan-trail`, que debe registrar eventos de administración y eventos de datos de S3 de los buckets `*-abdan-migracion-*` (como los selectores avanzados no admiten «contiene», lo más sencillo es registrar los eventos de datos de todos los buckets de la región), y el alumnado necesita leer su bucket de registros. Compruebe también que el evento de DMS en EventBridge incluye el ARN de la tarea en `resources`, del que depende el filtro de los pasos 24 y 25, y que `dms-vpc-role` y `dms-cloudwatch-logs-role` existen antes de la sesión.
-10. **Red `vpc-abdan` en eu-south-2.** La infraestructura común (VPC, grupo `abdan-grupo-subredes-rds`, endpoint de puerta de enlace de S3 y `abdan-trail`) la despliega el profesorado. Compruebe en eu-south-2 la disponibilidad de `db.t3.small`, `db.t3.medium` para Aurora PostgreSQL 17, `dms.t3.medium` y `t3.micro`.
+1. **MySQL 8.4 como origen de DMS Schema Conversion (riesgo principal).** La lista de orígenes de Schema Conversion nombra MySQL 5.5 a 8.0, pero una nota indica que admite todas las versiones de RDS que figuran como origen de DMS, que incluyen RDS for MySQL 8.4 (DMS 3.5.4 o superior). Si la evaluación o la conversión no reconocen la versión, la alternativa es crear el origen con MySQL 8.0 (con cargo de RDS Extended Support) y el grupo de parámetros `mysql8.0`.
+2. **Un solo rol para Schema Conversion.** `$username-abdan-ud5-2-sc` reúne los permisos que la documentación reparte en tres roles (secreto de origen, secreto de destino y *bucket*), con la misma política de confianza. Confirme que la consola lo acepta en el perfil de instancia y en los dos proveedores del proyecto.
+3. **Red de DMS Schema Conversion.** Secrets Manager se alcanza por el NAT Gateway y S3 por el endpoint de puerta de enlace. Si **Launch schema conversion** falla, revise el grupo de registros `dms-tasks-sct*`.
+4. **Campos de la consola.** Confirme dónde aparece **Schema conversion settings** (*bucket* y rol) en la consola actual: según la documentación está en el perfil de instancia; en la CLI se indica en el proyecto.
+5. **Resultado de la conversión.** Compruebe qué tipos y qué tratamiento de `AUTO_INCREMENT` genera la conversión sin reglas, para orientar la primera cuestión, y que las reglas `change-data-type` se aplican con los nombres de tipo indicados (`SMALLINT`, `BIGINT`, `TIMESTAMP` con precisión 0).
+6. **Aplicación sobre el esquema.** El esquema `ud5` no existe antes del paso 15; lo crea DMS Schema Conversion con el usuario `adminud5`. Compruebe que `dms_target` puede crear `awsdms_control` y que la validación no encuentra diferencias.
+7. **Autenticación.** En RDS for MySQL 8.4, `mysql_native_password` está desactivado por defecto. Si DMS no acepta `caching_sha2_password`, la tabla de resolución de problemas indica cómo activarlo.
+8. **Clases de instancia.** Compruebe en eu-south-2 la disponibilidad de `db.t3.micro` para MySQL 8.4 y PostgreSQL 17, `dms.t3.small` y `t3.micro`, y que `postgresql17` está en los repositorios de Amazon Linux 2023.
+9. **Tiempo.** Las esperas se concentran en los pasos 5 a 7 (unos 15 minutos) y en **Launch schema conversion**. Si hay que dividir la práctica, el mejor punto es tras el paso 15, deteniendo las instancias de RDS y eliminando la instancia de replicación, que no se puede detener.
 
 ## Decisiones de diseño
 
-- **MySQL 8.4 y no MariaDB.** RDS for MariaDB 10.11 y 11.4 tienen soporte estándar hasta febrero de 2028 y mayo de 2029, y DMS los admite como origen de datos, pero DMS Schema Conversion no incluye MariaDB entre sus orígenes. Se usa RDS for MySQL 8.4, dentro del soporte estándar.
-- **Nombres.** Todo recurso creado por el alumnado sigue el patrón `$username-abdan-<recurso>`, salvo los roles de servicio de DMS y los recursos comunes de `vpc-abdan`.
-
-- **Claves KMS administradas por AWS.** Simplifican las políticas. En producción, se recomendaría una clave administrada por el cliente.
-- **Credenciales de los endpoints de la tarea sin Secrets Manager.** Los secretos se usan solo en DMS Schema Conversion, que los exige; la tarea mantiene la configuración manual para no duplicar roles.
-- **Secreto de destino con `adminud5`.** DMS Schema Conversion exige `rds_superuser` en Aurora PostgreSQL. Se compensa con secretos de corta vida y la retirada del paso 32.
-- **Claves ajenas.** La conversión las crea; `02-destino-preparar-carga.sql` las guarda y retira antes de la carga, y `03-destino-postcarga.sql` las restablece en el corte, sin depender de los nombres que genere la conversión.
+- **MySQL 8.4 y no MariaDB.** DMS admite MariaDB como origen y destino de datos, pero DMS Schema Conversion no la incluye entre sus orígenes ni sus destinos. Se usa RDS for MySQL 8.4, dentro del soporte estándar.
+- **RDS for PostgreSQL y no Aurora.** Es más barato, se aprovisiona antes y DMS Schema Conversion lo admite como destino (14 a 18). En PostgreSQL 15 y posteriores, `rds.force_ssl` vale 1 por defecto, así que no hace falta grupo de parámetros propio en el destino.
+- **Nombres.** Todo recurso del alumnado sigue el patrón `$username-abdan-<recurso>`; los roles, `$username-abdan-ud5-2-<rol>`. Excepciones: los roles de servicio de DMS y los recursos comunes de `vpc-abdan`.
+- **Credenciales de los endpoints de la tarea sin Secrets Manager.** Los secretos se usan solo en DMS Schema Conversion, que los exige.
+- **Secreto de destino con `adminud5`.** DMS Schema Conversion exige `rds_superuser`. Se compensa con secretos de corta vida, que se eliminan en la limpieza.
+- **Claves ajenas.** La conversión las crea; `02-destino-preparar-carga.sql` las guarda y retira antes de la carga, y `03-destino-postcarga.sql` las restablece en la conmutación, sin depender de los nombres que genere la conversión.
 - **Valores de referencia.** No cambian: los datos de origen son los mismos.
 
 ## Valores de referencia
 
-Línea base, antes del paso 28:
+Línea base, antes del paso 19:
 
 | Tabla | Filas | `suma_md5` |
 |---|---:|---:|
@@ -220,7 +223,7 @@ Línea base, antes del paso 28:
 | `trabajadores` | 742 | 1578247770723 |
 | `usuario_sistema` | 3 | 6017785570 |
 
-Valores finales, tras el paso 28. Las tablas no incluidas no cambian:
+Valores finales, tras el paso 19. Las tablas no incluidas no cambian:
 
 | Tabla | Filas | `suma_md5` |
 |---|---:|---:|
@@ -230,9 +233,8 @@ Valores finales, tras el paso 28. Las tablas no incluidas no cambian:
 
 ## Orientación para las cuestiones
 
-- **Claves ajenas:** DMS no garantiza el orden de las tablas, por lo que activas podrían provocar fallos.
-- **Reglas de transformación:** sin la regla de minúsculas, las columnas `salarioBruto` y `retencionIRPF` exigirían comillas; un `BOOLEAN` en `activo` provocaría diferencias en la validación (1 frente a `true`); un `INTEGER` para `INT UNSIGNED` no admitiría valores superiores a 2.147.483.647.
-- **Secreto con el usuario maestro:** `rds_superuser` es un requisito documentado; se compensa con secretos temporales, rotación o cambio de contraseña al terminar y registro en CloudTrail.
-- **Intercalación:** PostgreSQL distingue mayúsculas y acentos por defecto; pueden coexistir valores que MySQL rechazaría. Se resuelve con índices únicos sobre expresiones o intercalaciones no deterministas.
-- **Suma de 32 bits:** detecta cambios accidentales, pero permite colisiones y no es criptográficamente adecuada; puede sustituirse por SHA-256 por fila y un agregado ordenado determinista.
-- **Origen local:** VPN o Direct Connect, conectividad enrutada desde la VPC y certificados propios.
+- **Reglas de transformación:** sin la regla de minúsculas, las columnas `salarioBruto` y `retencionIRPF` exigirían comillas; un `BOOLEAN` en `activo` provocaría diferencias en la validación (1 frente a `true`); un `INTEGER` para `INT UNSIGNED` no admitiría valores superiores a 2.147.483.647; un `TIMESTAMP` con fracciones podría diferir del `DATETIME` de origen.
+- **Claves ajenas:** DMS no garantiza el orden de carga de las tablas, por lo que, activas, provocarían fallos de inserción.
+- **Regla de minúsculas en la tarea:** el proyecto de conversión y la tarea de DMS son independientes; la tarea lee los nombres del origen y, sin la regla, buscaría en el destino columnas con mayúsculas que no existen.
+- **Secreto con el usuario maestro:** `rds_superuser` es un requisito documentado; se compensa con secretos temporales, su eliminación al terminar y el cambio de la contraseña maestra.
+- **Notificación de errores:** regla de Amazon EventBridge sobre los eventos de DMS (`aws.dms`, cambio de estado de la tarea) con destino un tema de Amazon SNS con suscripción de correo; como alternativa, una alarma de CloudWatch sobre las métricas de la tarea.

@@ -1,4 +1,4 @@
--- 05-integridad-postgres.sql — Aurora PostgreSQL, esquema ud5
+-- 05-integridad-postgres.sql — RDS for PostgreSQL, esquema ud5
 -- Devuelve, por tabla, el número de filas y una suma de comprobación independiente del orden.
 -- La suma se obtiene acumulando los 32 primeros bits del MD5 de cada fila.
 SET client_encoding = 'UTF8';

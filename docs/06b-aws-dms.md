@@ -2,7 +2,7 @@
 
 > **Módulo:** 5162 · Administración de bases de datos y almacenamiento en la nube
 > **Unidad didáctica:** UD5 · Transferencia, sincronización y migración de datos
-> **Temporalización:** semana 2 · sesión 10 (práctica evaluable en las sesiones 11 a 15)
+> **Temporalización:** semana 2 · sesión 10 (práctica evaluable en las sesiones 11 a 14)
 > **Resultados de aprendizaje:** RA5 (criterios a, b, c, e, f, g, h) · RA4 (criterio e) · RA6 (criterios e, g)
 
 ---
@@ -12,7 +12,7 @@
 **AWS Database Migration Service (DMS)** es un servicio gestionado para migrar bases de datos a AWS y replicar datos entre ellas mientras el origen **sigue en servicio**. Reúne dos funciones complementarias:
 
 - **Migración de datos:** una tarea copia las filas existentes y, opcionalmente, replica los cambios posteriores.
-- **DMS Schema Conversion:** en las migraciones **heterogéneas** (por ejemplo, MySQL → Aurora PostgreSQL), convierte antes el esquema al motor de destino.
+- **DMS Schema Conversion:** en las migraciones **heterogéneas** (por ejemplo, MySQL → PostgreSQL), convierte antes el esquema al motor de destino.
 
 ### Objetivos
 
@@ -119,7 +119,7 @@ En una migración heterogénea, antes de mover los datos hay que **convertir el 
 |---|---|
 | **Perfil de instancia** | Red y seguridad: VPC, grupo de subredes (al menos dos zonas de disponibilidad) y grupo de seguridad desde el que se conecta a las bases de datos. |
 | **Proveedores de datos** | Conexión al origen y al destino: motor, servidor, puerto, base de datos y modo SSL. |
-| **Secretos de Secrets Manager** | Credenciales de cada base de datos (`username` y `password`), con un **rol IAM** que permite a DMS leerlas. |
+| **Secretos de Secrets Manager** | Credenciales de cada base de datos (`username` y `password`), con un **rol IAM** que permite a DMS leerlas. Puede ser el mismo rol que da acceso al *bucket*. |
 | ***Bucket* S3 y rol** | El *bucket*, con **control de versiones**, guarda los informes de evaluación y los *scripts* exportados. |
 | **Proyecto de migración** | Reúne el perfil de instancia, los dos proveedores de datos con sus secretos y las **reglas de transformación**. |
 
@@ -167,7 +167,7 @@ La primera regla pasa a minúsculas las columnas de `ud5`; la segunda conserva c
 === "Consola AWS"
 
     1. **DMS → Perfiles de instancia → Crear perfil de instancia**: VPC, grupo de subredes de DMS (el mismo de la instancia de replicación, apartado 8.3), grupo de seguridad y, en **Configuración de la conversión de esquemas**, el *bucket* S3 y su rol.
-    2. **Proveedores de datos → Crear proveedor de datos**, para el origen (**MySQL**) y el destino (**Amazon Aurora PostgreSQL**): servidor, puerto, base de datos, **Modo SSL** `verify-full` y certificado.
+    2. **Proveedores de datos → Crear proveedor de datos**, para el origen (**MySQL**) y el destino (**PostgreSQL**): servidor, puerto, base de datos, **Modo SSL** `verify-full` y certificado.
     3. **Proyectos de migración → Crear proyecto de migración**: perfil de instancia, origen y destino con su **ID de secreto** y su **rol de IAM**, y las **reglas de transformación**.
     4. En el proyecto, **Conversión de esquemas → Iniciar conversión de esquemas** (*Launch schema conversion*).
     5. En el panel del origen, marcar el esquema → **Acciones → Evaluar** y, tras revisar el informe, **Acciones → Convertir**.
@@ -182,13 +182,13 @@ La primera regla pasa a minúsculas las columnas de `ud5`; la segunda conserva c
         --no-publicly-accessible --network-type IPV4
     aws dms create-data-provider --data-provider-name $username-abdan-proveedor-mysql --engine mysql \
         --settings "MySqlSettings={ServerName=<endpoint-mysql>,Port=3306,SslMode=verify-full,CertificateArn=<arn-certificado>}"
-    aws dms create-data-provider --data-provider-name $username-abdan-proveedor-aurora --engine aurora-postgresql \
-        --settings "PostgreSqlSettings={ServerName=<endpoint-aurora>,Port=5432,DatabaseName=ud5,SslMode=verify-full,CertificateArn=<arn-certificado>}"
+    aws dms create-data-provider --data-provider-name $username-abdan-proveedor-postgres --engine postgres \
+        --settings "PostgreSqlSettings={ServerName=<endpoint-postgres>,Port=5432,DatabaseName=ud5,SslMode=verify-full,CertificateArn=<arn-certificado>}"
     aws dms create-migration-project --migration-project-name $username-abdan-sc-proyecto \
         --instance-profile-identifier <arn-perfil> \
-        --source-data-provider-descriptors DataProviderIdentifier=<arn-proveedor-mysql>,SecretsManagerSecretId=$username-abdan-sc-origen,SecretsManagerAccessRoleArn=<arn-rol-sc-origen> \
-        --target-data-provider-descriptors DataProviderIdentifier=<arn-proveedor-aurora>,SecretsManagerSecretId=$username-abdan-sc-destino,SecretsManagerAccessRoleArn=<arn-rol-sc-destino> \
-        --schema-conversion-application-attributes S3BucketPath=s3://<bucket>/sc,S3BucketRoleArn=<arn-rol-sc-s3> \
+        --source-data-provider-descriptors DataProviderIdentifier=<arn-proveedor-mysql>,SecretsManagerSecretId=$username-abdan-sc-origen,SecretsManagerAccessRoleArn=<arn-rol-ud5-2-sc> \
+        --target-data-provider-descriptors DataProviderIdentifier=<arn-proveedor-postgres>,SecretsManagerSecretId=$username-abdan-sc-destino,SecretsManagerAccessRoleArn=<arn-rol-ud5-2-sc> \
+        --schema-conversion-application-attributes S3BucketPath=s3://<bucket>/sc,S3BucketRoleArn=<arn-rol-ud5-2-sc> \
         --transformation-rules file://reglas-conversion.json
 
     # 2. Evaluar y convertir el esquema ud5 del origen
@@ -197,7 +197,7 @@ La primera regla pasa a minúsculas las columnas de `ud5`; la segunda conserva c
     aws dms start-metadata-model-conversion --migration-project-identifier <arn-proyecto> --selection-rules "$ORIGEN"
 
     # 3. Aplicar el esquema convertido en el destino
-    DESTINO='{"rules":[{"rule-type":"selection","rule-id":"1","rule-name":"1","object-locator":{"server-name":"<endpoint-aurora>","schema-name":"ud5"},"rule-action":"explicit"}]}'
+    DESTINO='{"rules":[{"rule-type":"selection","rule-id":"1","rule-name":"1","object-locator":{"server-name":"<endpoint-postgres>","schema-name":"ud5"},"rule-action":"explicit"}]}'
     aws dms start-metadata-model-export-to-target --migration-project-identifier <arn-proyecto> --selection-rules "$DESTINO"
     ```
 
@@ -276,7 +276,7 @@ No conviene usar `%` como nombre de esquema: incluiría los esquemas del sistema
         --subnet-ids subnet-aaaa subnet-bbbb
     aws dms create-replication-instance \
         --replication-instance-identifier $username-abdan-dms-ri \
-        --replication-instance-class dms.t3.medium \
+        --replication-instance-class dms.t3.small \
         --allocated-storage 50 \
         --replication-subnet-group-identifier $username-abdan-dms-subredes \
         --vpc-security-group-ids sg-dms \
@@ -287,8 +287,8 @@ No conviene usar `%` como nombre de esquema: incluiría los esquemas del sistema
         --engine-name mysql --server-name <endpoint-mysql> --port 3306 \
         --username dms_user --password '<contraseña>' \
         --ssl-mode verify-full --certificate-arn <arn-certificado>
-    aws dms create-endpoint --endpoint-identifier $username-abdan-destino-aurora --endpoint-type target \
-        --engine-name aurora-postgresql --server-name <endpoint-aurora> --port 5432 \
+    aws dms create-endpoint --endpoint-identifier $username-abdan-destino-postgres --endpoint-type target \
+        --engine-name postgres --server-name <endpoint-postgres> --port 5432 \
         --database-name ud5 --username dms_target --password '<contraseña>' \
         --ssl-mode verify-full --certificate-arn <arn-certificado>
     aws dms test-connection --replication-instance-arn <arn-instancia> --endpoint-arn <arn-origen>

@@ -1,6 +1,6 @@
 -- =====================================================================
 -- 01-destino-preparacion.sql
--- Se ejecuta en Aurora PostgreSQL, base de datos ud5, como adminud5,
+-- Se ejecuta en RDS for PostgreSQL, base de datos ud5, como adminud5,
 -- ANTES de aplicar el esquema convertido.
 -- Sustituya :'clave_dms' mediante psql -v (véase el enunciado).
 -- El esquema ud5 lo crea DMS Schema Conversion al aplicar la conversión.

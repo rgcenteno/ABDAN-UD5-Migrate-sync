@@ -1,6 +1,6 @@
 -- =====================================================================
 -- 00-fuente-usuario-dms.sql
--- Se ejecuta en RDS for MySQL 8.0 como admin. Sustituya <CLAVE_DMS> y
+-- Se ejecuta en RDS for MySQL 8.4 como admin. Sustituya <CLAVE_DMS> y
 -- <CLAVE_SC> (véase el enunciado).
 -- =====================================================================
 
