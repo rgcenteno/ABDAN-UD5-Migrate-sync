@@ -29,7 +29,7 @@ Al finalizar la práctica, el alumnado será capaz de:
 - Un usuario de la cuenta de AWS de la empresa con permisos para IAM, EC2, RDS, DMS, Secrets Manager, S3 y CloudWatch.
 - Región **eu-south-2 (España)** en todos los pasos.
 - La infraestructura común de la cuenta, desplegada por el profesorado: la VPC `vpc-abdan` y el grupo de subredes de RDS `abdan-grupo-subredes-rds`.
-- El archivo de volcado `00-ud5.sql` y el resto de contenido de la carpeta `scripts/` que podemos descargar de este [fichero comprimido](./scripts/scripts.zip).
+- El archivo de volcado `00-ud5.sql` y el resto de contenido de la carpeta `scripts/` que podemos revisar y descargar desde enlace [enlace](https://github.com/rgcenteno/ABDAN-UD5-Migrate-sync/tree/main/docs/scripts).
 
 !!! warning "Versión del origen y costes"
     El origen es **RDS for MySQL 8.4**, que DMS admite a partir de la versión 3.5.4 del motor. La lista de orígenes de DMS Schema Conversion solo nombra MySQL hasta la 8.0, aunque indica que admite todas las versiones de Amazon RDS que figuran como origen de DMS.
@@ -161,6 +161,8 @@ La política de confianza de `$username-abdan-ud5-2-sc` es:
 
 Cree las políticas insertadas en **Add permissions > Create inline policy > JSON**. Escriba su `$username` real en los ARN: IAM no sustituye variables.
 
+El *bucket* se creará en el paso 3 en el **espacio de nombres regional de la cuenta**, por lo que su nombre completo será `$username-abdan-migracion-<id-cuenta>-eu-south-2-an`. Es el nombre que debe figurar en los ARN.
+
 === "sc-secretos-y-bucket"
 
     ```json
@@ -177,13 +179,13 @@ Cree las políticas insertadas en **Add permissions > Create inline policy > JSO
           "Sid": "BucketDeLaConversion",
           "Effect": "Allow",
           "Action": ["s3:ListBucket", "s3:GetBucketLocation", "s3:GetBucketVersioning"],
-          "Resource": "arn:aws:s3:::$username-abdan-migracion-<id-cuenta>"
+          "Resource": "arn:aws:s3:::$username-abdan-migracion-<id-cuenta>-eu-south-2-an"
         },
         {
           "Sid": "ObjetosDeLaConversion",
           "Effect": "Allow",
           "Action": ["s3:PutObject", "s3:GetObject", "s3:GetObjectVersion"],
-          "Resource": "arn:aws:s3:::$username-abdan-migracion-<id-cuenta>/sc/*"
+          "Resource": "arn:aws:s3:::$username-abdan-migracion-<id-cuenta>-eu-south-2-an/sc/*"
         }
       ]
     }
@@ -198,12 +200,12 @@ Cree las políticas insertadas en **Add permissions > Create inline policy > JSO
         {
           "Effect": "Allow",
           "Action": "s3:ListBucket",
-          "Resource": "arn:aws:s3:::$username-abdan-migracion-<id-cuenta>"
+          "Resource": "arn:aws:s3:::$username-abdan-migracion-<id-cuenta>-eu-south-2-an"
         },
         {
           "Effect": "Allow",
           "Action": ["s3:GetObject", "s3:PutObject"],
-          "Resource": "arn:aws:s3:::$username-abdan-migracion-<id-cuenta>/*"
+          "Resource": "arn:aws:s3:::$username-abdan-migracion-<id-cuenta>-eu-south-2-an/*"
         }
       ]
     }
@@ -226,7 +228,7 @@ En **VPC > Security groups**, cree estos grupos en `vpc-abdan`. Cree primero `$u
 
 ### Paso 3. Crear el bucket y subir los ficheros
 
-1. En **S3 > Create bucket**, cree el bucket con prefijo `$username-abdan-migracion` con estos valores:
+1. En **S3 > Create bucket**, cree el *bucket* `$username-abdan-migracion` con estos valores:
 
    | Parámetro               | Valor                                       |
    | ----------------------- | ------------------------------------------- |
@@ -235,6 +237,14 @@ En **VPC > Security groups**, cree estos grupos en `vpc-abdan`. Cree primero `$u
    | Block all public access | Activado                                    |
    | Bucket Versioning       | **Enable** (lo exige DMS Schema Conversion) |
    | Default encryption      | SSE-S3                                      |
+
+En el espacio de nombres regional, solo se escribe el **prefijo** `$username-abdan-migracion`. La consola añade automáticamente un sufijo con el identificador de la cuenta, la región y `-an`, de modo que el nombre completo queda así:
+
+```text
+$username-abdan-migracion-<id-cuenta>-eu-south-2-an
+```
+
+Ese nombre está reservado para la cuenta: ninguna otra cuenta de AWS puede crear un *bucket* con él. El sufijo cuenta para el límite de 63 caracteres del nombre. Anote el nombre completo, que se usa en los pasos 8 y 12.
 
 2. Descargue en su equipo el paquete de certificados de la región: `https://truststore.pki.rds.amazonaws.com/eu-south-2/eu-south-2-bundle.pem`.
 
@@ -246,7 +256,7 @@ Las instancias de RDS y la de replicación tardan entre 10 y 15 minutos en estar
 
 ### Paso 4. Crear el grupo de parámetros de MySQL
 
-En **RDS > Parameter groups**, cree `$username-abdan-mysql84-params`, con motor **MySQL Community** y familia `mysql8.4`. Edite el grupo y establezca:
+En **RDS > Parameter groups**, cree `$username-abdan-mysql84-params`, con motor **MySQL Community**, familia `mysql8.4` y DB Parameter Group. Edite el grupo y establezca:
 
 | Parámetro                  | Valor  | Finalidad                     |
 | -------------------------- | ------ | ----------------------------- |
@@ -337,7 +347,7 @@ sudo -iu ec2-user
 cat >> ~/.bashrc <<'FIN'
 export AWS_DEFAULT_REGION=eu-south-2
 export username=<su-username>
-export BUCKET=$username-abdan-migracion-<id-cuenta>
+export BUCKET=$username-abdan-migracion-<id-cuenta>-eu-south-2-an
 export MYSQL_HOST=<endpoint-de-la-instancia-mysql>
 export PG_HOST=<endpoint-de-la-instancia-postgres>
 export CA=$HOME/ud5/eu-south-2-bundle.pem
@@ -442,15 +452,15 @@ Deje la rotación automática desactivada: la práctica dura una sesión.
 
 1. En **DMS > Instance profiles > Create instance profile**, configure:
 
-   | Parámetro                  | Valor                                                                                          |
-   | -------------------------- | ---------------------------------------------------------------------------------------------- |
-   | Name                       | `$username-abdan-sc-perfil`                                                                    |
-   | Network type               | IPv4                                                                                           |
-   | Virtual private cloud      | `vpc-abdan`                                                                                    |
-   | Subnet group               | `$username-abdan-dms-subredes`                                                                 |
-   | VPC security groups        | `$username-abdan-dms-sg`                                                                       |
-   | Publicly accessible        | Desactivado                                                                                    |
-   | Schema conversion settings | *Bucket* `$username-abdan-migracion-<id-cuenta>`, carpeta `sc`, rol `$username-abdan-ud5-2-sc` |
+   | Parámetro                  | Valor                                                                                                        |
+   | -------------------------- | ------------------------------------------------------------------------------------------------------------ |
+   | Name                       | `$username-abdan-sc-perfil`                                                                                  |
+   | Network type               | IPv4                                                                                                         |
+   | Virtual private cloud      | `vpc-abdan`                                                                                                  |
+   | Subnet group               | `$username-abdan-dms-subredes`                                                                               |
+   | VPC security groups        | `$username-abdan-dms-sg`                                                                                     |
+   | Publicly accessible        | Desactivado                                                                                                  |
+   | Schema conversion settings | *Bucket* `$username-abdan-migracion-<id-cuenta>-eu-south-2-an`, carpeta `sc`, rol `$username-abdan-ud5-2-sc` |
 
 2. En **DMS > Data providers > Create data provider**, cree los dos proveedores introduciendo los datos manualmente:
 
@@ -754,6 +764,7 @@ Entregue una memoria en PDF con:
 
 - [Conversión de esquemas con DMS Schema Conversion](https://docs.aws.amazon.com/dms/latest/userguide/CHAP_SchemaConversion.html)
 - [Requisitos previos de DMS Schema Conversion](https://docs.aws.amazon.com/dms/latest/userguide/set-up.html)
+- [Espacios de nombres de los buckets de uso general](https://docs.aws.amazon.com/AmazonS3/latest/userguide/gpbucketnamespaces.html)
 - [Orígenes de AWS DMS y de DMS Schema Conversion](https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Introduction.Sources.html)
 - [Destinos de AWS DMS y de DMS Schema Conversion](https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Introduction.Targets.html)
 - [Reglas de transformación de DMS Schema Conversion](https://docs.aws.amazon.com/dms/latest/userguide/schema-conversion-transformation-rules.html)

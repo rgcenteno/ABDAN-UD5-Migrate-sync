@@ -33,11 +33,14 @@ Antes de transferir datos conviene configurar el *bucket* con criterios de segur
 | Configuración             | Recomendación                                                           | Motivo                                                                      |
 | ------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | Región                    | La más próxima a los usuarios y compatible con la normativa.            | Latencia, coste y residencia de los datos.                                  |
+| Espacio de nombres        | Regional de la cuenta, cuando el servicio lo permita.                   | El nombre queda reservado para la cuenta y no hay que buscar uno libre.     |
 | Bloqueo de acceso público | Activado (valor por defecto).                                           | Evita exposiciones accidentales.                                            |
 | Cifrado por defecto       | SSE-S3 (activo por defecto) o SSE-KMS si se requiere control de claves. | Cifrado en reposo de todos los objetos.                                     |
 | Control de versiones      | Activado si se va a sincronizar con borrado.                            | Permite recuperar objetos sobrescritos o eliminados por error.              |
 | Regla de ciclo de vida    | Abortar cargas multiparte incompletas tras 7 días.                      | Las partes huérfanas ocupan espacio y se facturan.                          |
 | Clase de almacenamiento   | Elegida según el uso posterior de los datos.                            | Los datos de archivo pueden cargarse directamente en clases más económicas. |
+
+Por defecto, los nombres de los *buckets* de uso general son únicos en un **espacio de nombres global**, compartido por todas las cuentas de AWS. Desde marzo de 2026 también se pueden crear en el **espacio de nombres regional de la cuenta**: se elige un prefijo y S3 añade un sufijo con el identificador de la cuenta, la región y `-an` (por ejemplo, `$username-abdan-destino-111122223333-eu-south-2-an`). Solo la propia cuenta puede crear *buckets* con ese sufijo, y el *bucket* admite las mismas funciones y servicios que uno global. Hay que tener en cuenta que el sufijo cuenta para el límite de 63 caracteres y que forma parte del nombre en los ARN de las políticas. La práctica evaluable de la unidad lo utiliza.
 
 === "Consola AWS"
 
@@ -296,6 +299,7 @@ Además de la verificación automática, una migración debe incluir una **compr
 
 ## Referencias
 
+- AWS. *Namespaces for general purpose buckets*. <https://docs.aws.amazon.com/AmazonS3/latest/userguide/gpbucketnamespaces.html>
 - AWS. *AWS CLI Command Reference: s3 sync*. <https://docs.aws.amazon.com/cli/latest/reference/s3/sync.html>
 - AWS. *Uploading and copying objects using multipart upload*. <https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html>
 - AWS. *Configuring fast, secure file transfers using Amazon S3 Transfer Acceleration*. <https://docs.aws.amazon.com/AmazonS3/latest/userguide/transfer-acceleration.html>
