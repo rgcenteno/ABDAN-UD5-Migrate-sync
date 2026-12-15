@@ -250,6 +250,10 @@ Ese nombre está reservado para la cuenta: ninguna otra cuenta de AWS puede crea
 
 3. Suba al *bucket* `00-ud5.sql` y `eu-south-2-bundle.pem` bajo el prefijo `entrada/`, y el contenido de `scripts/` bajo el prefijo `scripts/`. El prefijo `sc/` lo utilizará DMS Schema Conversion.
 
+![image](./img/carpeta-s3.png)
+
+Contenido de la raíz del bucket s3
+
 ## Parte II. Bases de datos e instancia de replicación (40 minutos)
 
 Las instancias de RDS y la de replicación tardan entre 10 y 15 minutos en estar disponibles. Lance las tres (pasos 5, 6 y 7) seguidas y, mientras se crean, continúe con los pasos siguientes.
@@ -359,8 +363,8 @@ source ~/.bashrc
 
 sudo dnf install -y mariadb105 postgresql17
 mkdir -p ~/ud5/evidencias && cd ~/ud5
-aws s3 cp s3://$BUCKET/entrada/ . --recursive
-aws s3 cp s3://$BUCKET/scripts/ . --recursive
+aws s3 cp s3://$BUCKET/entrada/ ./entrada --recursive
+aws s3 cp s3://$BUCKET/scripts/ ./scripts --recursive
 ```
 
 Los *endpoints* de las bases de datos figuran en **RDS > Databases**, en la pestaña **Connectivity & security** de cada instancia.
