@@ -29,7 +29,7 @@ Al finalizar la práctica, el alumnado será capaz de:
 - Un usuario de la cuenta de AWS de la empresa con permisos para IAM, EC2, RDS, DMS, Secrets Manager, S3 y CloudWatch.
 - Región **eu-south-2 (España)** en todos los pasos.
 - La infraestructura común de la cuenta, desplegada por el profesorado: la VPC `vpc-abdan` y el grupo de subredes de RDS `abdan-grupo-subredes-rds`.
-- El archivo de volcado `00-ud5.sql` y el resto de contenido de la carpeta `scripts/` que podemos revisar y descargar desde enlace [enlace](https://github.com/rgcenteno/ABDAN-UD5-Migrate-sync/tree/main/docs/scripts).
+- El archivo de volcado `00-ud5.sql` y el resto de contenido de la carpeta `scripts/` que se pueden revisar y descargar desde este [enlace](https://github.com/rgcenteno/ABDAN-UD5-Migrate-sync/tree/main/docs/scripts).
 
 !!! warning "Versión del origen y costes"
     El origen es **RDS for MySQL 8.4**, que DMS admite a partir de la versión 3.5.4 del motor. La lista de orígenes de DMS Schema Conversion solo nombra MySQL hasta la 8.0, aunque indica que admite todas las versiones de Amazon RDS que figuran como origen de DMS.
@@ -228,15 +228,15 @@ En **VPC > Security groups**, cree estos grupos en `vpc-abdan`. Cree primero `$u
 
 ### Paso 3. Crear el bucket y subir los ficheros
 
-1. En **S3 > Create bucket**, cree el *bucket* `$username-abdan-migracion` con estos valores:
+En **S3 > Create bucket**, cree el *bucket* `$username-abdan-migracion` con estos valores:
 
-   | Parámetro               | Valor                                       |
-   | ----------------------- | ------------------------------------------- |
-   | Espacio de nombres      | Espacio de nombres regional                 |
-   | Object Ownership        | ACLs disabled                               |
-   | Block all public access | Activado                                    |
-   | Bucket Versioning       | **Enable** (lo exige DMS Schema Conversion) |
-   | Default encryption      | SSE-S3                                      |
+| Parámetro               | Valor                                       |
+| ----------------------- | ------------------------------------------- |
+| Espacio de nombres      | Espacio de nombres regional                 |
+| Object Ownership        | ACLs disabled                               |
+| Block all public access | Activado                                    |
+| Bucket Versioning       | **Enable** (lo exige DMS Schema Conversion) |
+| Default encryption      | SSE-S3                                      |
 
 En el espacio de nombres regional, solo se escribe el **prefijo** `$username-abdan-migracion`. La consola añade automáticamente un sufijo con el identificador de la cuenta, la región y `-an`, de modo que el nombre completo queda así:
 
@@ -244,15 +244,18 @@ En el espacio de nombres regional, solo se escribe el **prefijo** `$username-abd
 $username-abdan-migracion-<id-cuenta>-eu-south-2-an
 ```
 
-Ese nombre está reservado para la cuenta: ninguna otra cuenta de AWS puede crear un *bucket* con él. El sufijo cuenta para el límite de 63 caracteres del nombre. Anote el nombre completo, que se usa en los pasos 8 y 12.
+Ese nombre está reservado para la cuenta: ninguna otra cuenta de AWS puede crear un *bucket* con él. El sufijo cuenta para el límite de 63 caracteres del nombre. Anote el nombre completo, que se usa en los pasos 8 y 13.
 
-2. Descargue en su equipo el paquete de certificados de la región: `https://truststore.pki.rds.amazonaws.com/eu-south-2/eu-south-2-bundle.pem`.
+A continuación, descargue en su equipo el paquete de certificados de la región, `https://truststore.pki.rds.amazonaws.com/eu-south-2/eu-south-2-bundle.pem`, y suba al *bucket*:
 
-3. Suba al *bucket* `00-ud5.sql` y `eu-south-2-bundle.pem` bajo el prefijo `entrada/`, y el contenido de `scripts/` bajo el prefijo `scripts/`. El prefijo `sc/` lo utilizará DMS Schema Conversion.
+- `00-ud5.sql` y `eu-south-2-bundle.pem`, bajo el prefijo `entrada/`.
+- El contenido de `scripts/`, bajo el prefijo `scripts/`.
 
-![image](./img/carpeta-s3.png)
+El prefijo `sc/` lo utilizará DMS Schema Conversion.
 
-Contenido de la raíz del bucket s3
+![Prefijos de la raíz del bucket tras subir los ficheros](img/carpeta-s3.png)
+
+**Figura 2.** Contenido de la raíz del *bucket*.
 
 ## Parte II. Bases de datos e instancia de replicación (40 minutos)
 
@@ -320,22 +323,22 @@ No hace falta un grupo de parámetros propio: en RDS for PostgreSQL 17, el grupo
 
 ### Paso 7. Preparar DMS: grupo de subredes, instancia de replicación y certificado
 
-1. En **DMS > Subnet groups**, cree `$username-abdan-dms-subredes` en `vpc-abdan` con las tres subredes privadas. DMS no puede usar el grupo de subredes de RDS: necesita uno propio, que compartirán DMS Schema Conversion y la instancia de replicación.
+**Grupo de subredes.** En **DMS > Subnet groups**, cree `$username-abdan-dms-subredes` en `vpc-abdan` con las tres subredes privadas. DMS no puede usar el grupo de subredes de RDS: necesita uno propio, que compartirán DMS Schema Conversion y la instancia de replicación.
 
-2. En **DMS > Provisioned instances > Create replication instance**, cree la instancia:
+**Instancia de replicación.** En **DMS > Provisioned instances > Create replication instance**, cree la instancia:
 
-   | Parámetro                | Valor                                       |
-   | ------------------------ | ------------------------------------------- |
-   | Name                     | `$username-abdan-dms-ri`                    |
-   | Instance class           | `dms.t3.small`                              |
-   | Engine version           | La predeterminada, siempre 3.5.4 o superior |
-   | High Availability        | Dev or test workload (Single-AZ)            |
-   | Allocated storage        | 50 GiB                                      |
-   | Replication subnet group | `$username-abdan-dms-subredes`              |
-   | Public accessible        | Desactivado                                 |
-   | VPC security group       | `$username-abdan-dms-sg`                    |
+| Parámetro                | Valor                                       |
+| ------------------------ | ------------------------------------------- |
+| Name                     | `$username-abdan-dms-ri`                    |
+| Instance class           | `dms.t3.small`                              |
+| Engine version           | La predeterminada, siempre 3.5.4 o superior |
+| High Availability        | Dev or test workload (Single-AZ)            |
+| Allocated storage        | 50 GiB                                      |
+| Replication subnet group | `$username-abdan-dms-subredes`              |
+| Public accessible        | Desactivado                                 |
+| VPC security group       | `$username-abdan-dms-sg`                    |
 
-3. En **DMS > Certificates > Import certificate**, importe `eu-south-2-bundle.pem` desde su equipo con el identificador `$username-abdan-rds-ca`. Lo usarán los proveedores de datos y los *endpoints* para validar el certificado de las bases de datos.
+**Certificado.** En **DMS > Certificates > Import certificate**, importe `eu-south-2-bundle.pem` desde su equipo con el identificador `$username-abdan-rds-ca`. Lo usarán los *endpoints* de la tarea (paso 16) para validar el certificado de las bases de datos.
 
 ### Paso 8. Crear la instancia de administración
 
@@ -455,77 +458,96 @@ Deje la rotación automática desactivada: la práctica dura una sesión.
 
 ### Paso 12. Crear el perfil de instancia y los proveedores de datos
 
-1. En **DMS > Convertir o trasladar instancias > Instance profiles > Create instance profile**, configure:
+**Perfil de instancia.** En **DMS > Convert or migrate to managed > Instance profiles > Create instance profile**, configure:
 
-   | Parámetro                  | Valor                                                                                                        |
-   | -------------------------- | ------------------------------------------------------------------------------------------------------------ |
-   | Name                       | `$username-abdan-sc-perfil`                                                                                  |
-   | Network type               | IPv4                                                                                                         |
-   | Virtual private cloud      | `vpc-abdan`                                                                                                  |
-   | Subnet group               | `$username-abdan-dms-subredes`                                                                               |
-   | VPC security groups        | `$username-abdan-dms-sg`                                                                                     |
-   | Publicly accessible        | Desactivado                                                                                                  |
-   | Schema conversion settings | *Bucket* `$username-abdan-migracion-<id-cuenta>-eu-south-2-an`, carpeta `sc`, rol `$username-abdan-ud5-2-sc` |
+| Parámetro                         | Valor                          |
+| --------------------------------- | ------------------------------ |
+| Name                              | `$username-abdan-sc-perfil`    |
+| Network type                      | IPv4                           |
+| Virtual private cloud (VPC) for IPv4 | `vpc-abdan`                 |
+| Subnet group                      | `$username-abdan-dms-subredes` |
+| VPC security groups               | `$username-abdan-dms-sg`       |
+| Public IP / Publicly accessible   | No                             |
 
-2. En **DMS > Data providers > Create data provider**, cree los dos proveedores de datos con propósito "**Conversión de esquemas**" introduciendo los datos manualmente:
+El perfil fija **dónde se ejecuta** la conversión: en las subredes privadas de `vpc-abdan` y con el grupo `$username-abdan-dms-sg`, que es el que admiten los grupos de las bases de datos.
 
-   | Parámetro     | Origen                                | Destino                                  |
-   | ------------- | ------------------------------------- | ---------------------------------------- |
-   | Name          | `$username-abdan-proveedor-mysql`     | `$username-abdan-proveedor-postgres`     |
-   | Engine type   | MySQL                                 | PostgreSQL                               |
-   | Server name   | *Endpoint* de `$username-abdan-mysql` | *Endpoint* de `$username-abdan-postgres` |
-   | Port          | 3306                                  | 5432                                     |
-   | Database name | —                                     | `ud5`                                    |
-   | SSL mode      | `require`                             | `require`                                |
+**Proveedores de datos.** En **DMS > Convert or migrate to managed > Data providers > Create data provider**, cree los dos proveedores con el propósito **Schema conversion**, introduciendo los datos manualmente:
+
+| Parámetro             | Origen                                | Destino                                  |
+| --------------------- | ------------------------------------- | ---------------------------------------- |
+| Name                  | `$username-abdan-prov-mysql`          | `$username-abdan-prov-postgres`          |
+| Engine type           | MySQL                                 | PostgreSQL                               |
+| Server name           | *Endpoint* de `$username-abdan-mysql` | *Endpoint* de `$username-abdan-postgres` |
+| Port                  | 3306                                  | 5432                                     |
+| Database name         | —                                     | `ud5`                                    |
+| Secure Socket Layer (SSL) mode | `require`                    | `require`                                |
+
+Con `require`, la conexión va cifrada con TLS, pero no se comprueba el certificado del servidor. En los proyectos de conversión entre motores distintos, la consola no ofrece un modo más restrictivo. Los *endpoints* de la tarea de DMS (paso 16) sí usarán `verify-full`.
 
 ### Paso 13. Crear el proyecto de migración
 
-En **DMS > Migration projects > Create migration project**, configure:
+En **DMS > Convert or migrate to managed > Migration projects > Create migration project**, configure las cuatro secciones del formulario.
 
-| Parámetro            | Valor                                                                                                      |
-| -------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Name                 | `$username-abdan-sc-proyecto`                                                                              |
-| Instance profile     | `$username-abdan-sc-perfil`                                                                                |
-| Source               | `$username-abdan-proveedor-mysql`, secreto `$username-abdan-sc-origen`, rol `$username-abdan-ud5-2-sc`     |
-| Target               | `$username-abdan-proveedor-postgres`, secreto `$username-abdan-sc-destino`, rol `$username-abdan-ud5-2-sc` |
-| Transformation rules | Editor JSON con el contenido de `reglas-conversion.json`                                                   |
+**Configuration:**
+
+| Parámetro             | Valor                         |
+| --------------------- | ----------------------------- |
+| Name                  | `$username-abdan-sc-proyecto` |
+| Project purpose       | **Schema conversion**         |
+| Instance profile      | `$username-abdan-sc-perfil`   |
+
+**Data providers:**
+
+| Parámetro             | Origen                                           | Destino                                                                         |
+| --------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------- |
+| Source / Target       | `$username-abdan-prov-mysql` (**Browse**)        | `$username-abdan-prov-postgres` (**Browse**)                                    |
+| Secret                | `$username-abdan-sc-origen`                      | `$username-abdan-sc-destino`                                                    |
+| IAM role for secret   | **Use an existing IAM role**: `$username-abdan-ud5-2-sc` | Marque **Use the same IAM role for the target data provider**           |
+
+**S3 bucket access settings:**
+
+| Parámetro               | Valor                                                             |
+| ----------------------- | ----------------------------------------------------------------- |
+| Amazon S3 bucket        | **Use an existing S3 bucket**: `s3://$username-abdan-migracion-<id-cuenta>-eu-south-2-an/sc` |
+| IAM role for S3 bucket  | **Use an existing IAM role**: `$username-abdan-ud5-2-sc`          |
+
+No elija las opciones **Create and use a new IAM role** ni **Create and use a new S3 bucket**: crearían recursos con nombres que no siguen la convención de la práctica y con permisos más amplios que los necesarios. El rol `$username-abdan-ud5-2-sc` ya tiene los permisos exactos para los dos secretos y para el prefijo `sc/` del *bucket*.
+
+**Transformation rules:** elija la pestaña **JSON** y pegue el contenido de `reglas-conversion.json`. El editor debe indicar **Errors: 0**.
 
 ```json
 --8<-- "docs/scripts/reglas-conversion.json"
 ```
 
-Antes de crear el proyecto, revise cada regla y relaciónela con la tabla del apartado 4.
+Antes de pulsar **Create migration project**, revise cada regla y relaciónela con la tabla del apartado 4.
 
 ### Paso 14. Evaluar el esquema de origen
 
 1. Abra el proyecto y, en **Schema conversion**, pulse **Launch schema conversion**. La primera vez tarda unos minutos.
-2. En el panel del origen, despliegue `$username-abdan-proveedor-mysql`, marque el esquema `ud5` y elija **Actions > Assess**. Confirme con **Assess**.
+2. En el panel del origen, despliegue `$username-abdan-prov-mysql`, marque el esquema `ud5` y elija **Actions > Assess**. Confirme con **Assess**.
 3. En la pestaña **Summary**, anote cuántos objetos de almacenamiento y de código se convierten automáticamente.
 4. En **Action items**, revise los elementos que requieren intervención manual.
 5. Elija **Export results > PDF** y guarde el informe como evidencia.
 
 ### Paso 15. Convertir, revisar y aplicar el esquema
 
-1. Con el esquema `ud5` marcado en el panel del origen, elija **Actions > Convert** y confirme.
+Con el esquema `ud5` marcado en el panel del origen, elija **Actions > Convert** y confirme. Después, en el panel del destino, despliegue el esquema `ud5` convertido y revise el código de cada tabla. Compruebe que se han aplicado las reglas:
 
-2. En el panel del destino, despliegue el esquema `ud5` convertido y revise el código de cada tabla. Compruebe que se han aplicado las reglas:
+| Tabla                       | Columna                         | Resultado esperado    |
+| --------------------------- | ------------------------------- | --------------------- |
+| `trabajadores`              | `salariobruto`, `retencionirpf` | Nombres en minúsculas |
+| `trabajadores`              | `activo`                        | `SMALLINT`            |
+| `aux_countries`             | `id`                            | `BIGINT`              |
+| `producto`                  | `id_producto`                   | `BIGINT`              |
+| `proveedor`, `trabajadores` | `id_country`                    | `BIGINT`              |
+| `usuario_sistema`           | `last_date`                     | `TIMESTAMP(0)`        |
 
-   | Tabla                       | Columna                         | Resultado esperado    |
-   | --------------------------- | ------------------------------- | --------------------- |
-   | `trabajadores`              | `salariobruto`, `retencionirpf` | Nombres en minúsculas |
-   | `trabajadores`              | `activo`                        | `SMALLINT`            |
-   | `aux_countries`             | `id`                            | `BIGINT`              |
-   | `producto`                  | `id_producto`                   | `BIGINT`              |
-   | `proveedor`, `trabajadores` | `id_country`                    | `BIGINT`              |
-   | `usuario_sistema`           | `last_date`                     | `TIMESTAMP(0)`        |
+Compruebe también cómo se han convertido el atributo `AUTO_INCREMENT`, las claves `UNIQUE` y las claves ajenas. Si alguna regla no se ha aplicado, modifique las reglas de transformación del proyecto, guarde los cambios y repita la conversión.
 
-3. Compruebe también cómo se han convertido el atributo `AUTO_INCREMENT`, las claves `UNIQUE` y las claves ajenas.
+Cuando el resultado sea correcto:
 
-4. Si alguna regla no se ha aplicado, modifique el proyecto (**Modify > Transformation rules**), guarde los cambios y repita la conversión.
-
-5. Marque el esquema `ud5` en el panel del destino y elija **Actions > Save as SQL**. El código convertido se guarda en el prefijo `sc/` del *bucket*.
-
-6. Con el esquema `ud5` todavía marcado en el panel del destino, elija **Actions > Apply changes** y confirme con **Apply**.
+1. Marque el esquema `ud5` en el panel del destino y elija **Actions > Save as SQL**. El código convertido se guarda en el prefijo `sc/` del *bucket*.
+2. Con el esquema `ud5` todavía marcado en el panel del destino, elija **Actions > Apply changes** y confirme con **Apply**.
 
 Desde `$username-abdan-admin`, descargue el código convertido como evidencia y compruebe que las tablas existen con los tipos esperados:
 
@@ -653,16 +675,15 @@ En **Table statistics** deben figurar los cambios: `log` (1 inserción y 1 elimi
 En un sistema real, la aplicación permanecería detenida desde el inicio de este paso.
 
 1. Confirme que no se producen escrituras en el origen y que todas las tablas continúan en **Validated**.
-
 2. Detenga la tarea con **Actions > Stop**.
 
-3. Consulte los posibles fallos de validación, cuyo resultado debe ser cero:
+Consulte los posibles fallos de validación, cuyo resultado debe ser cero:
 
-   ```bash
-   pg -c "SELECT count(*) FROM awsdms_control.awsdms_validation_failures_v1;"
-   ```
+```bash
+pg -c "SELECT count(*) FROM awsdms_control.awsdms_validation_failures_v1;"
+```
 
-4. Restablezca las claves ajenas y ajuste las secuencias:
+Por último, restablezca las claves ajenas y ajuste las secuencias:
 
 === "Comandos bash"
 
@@ -716,7 +737,7 @@ Marque cada control únicamente cuando disponga de la evidencia indicada.
 
 | Control                                                                     | Evidencia exigida                                                                                         | Paso           | Comprobado |
 | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |:--------------:|:----------:|
-| Los datos viajan cifrados con TLS.                                          | Proveedores y *endpoints* en `verify-full`, conexión sin TLS rechazada y consultas de sesiones TLS de DMS | 10, 12, 16, 18 | ☐          |
+| Los datos viajan cifrados con TLS.                                          | Proveedores de datos en `require`, *endpoints* en `verify-full`, conexión sin TLS rechazada y consultas de sesiones TLS de DMS | 10, 12, 16, 18 | ☐          |
 | Los datos están cifrados en reposo.                                         | Las dos instancias con **Encryption: Enabled** y el *bucket* con SSE-S3                                   | 3, 5, 6        | ☐          |
 | Los roles y usuarios tienen solo los permisos necesarios.                   | Políticas de los roles `$username-abdan-ud5-2-*` y privilegios de `dms_user`, `sc_user` y `dms_target`    | 1, 9, 10, 15   | ☐          |
 | Los recursos no están expuestos a Internet.                                 | **Public access: No** en RDS y DMS, e instancia de administración sin IP pública                          | 5, 6, 7, 8     | ☐          |

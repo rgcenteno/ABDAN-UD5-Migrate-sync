@@ -118,10 +118,10 @@ En una migración heterogénea, antes de mover los datos hay que **convertir el 
 | Elemento | Función |
 |---|---|
 | **Perfil de instancia** | Red y seguridad: VPC, grupo de subredes (al menos dos zonas de disponibilidad) y grupo de seguridad desde el que se conecta a las bases de datos. |
-| **Proveedores de datos** | Conexión al origen y al destino: motor, servidor, puerto, base de datos y modo SSL. |
+| **Proveedores de datos** | Conexión al origen y al destino: motor, servidor, puerto, base de datos y modo SSL. En la conversión entre motores distintos, la consola solo ofrece el modo `require`: cifra la conexión, pero no valida el certificado del servidor. |
 | **Secretos de Secrets Manager** | Credenciales de cada base de datos (`username` y `password`), con un **rol IAM** que permite a DMS leerlas. Puede ser el mismo rol que da acceso al *bucket*. |
-| ***Bucket* S3 y rol** | El *bucket*, con **control de versiones**, guarda los informes de evaluación y los *scripts* exportados. |
-| **Proyecto de migración** | Reúne el perfil de instancia, los dos proveedores de datos con sus secretos y las **reglas de transformación**. |
+| ***Bucket* S3 y rol** | El *bucket*, con **control de versiones**, guarda los informes de evaluación y los *scripts* exportados. Se indica en el proyecto de migración. |
+| **Proyecto de migración** | Reúne el perfil de instancia, los dos proveedores de datos con sus secretos, el *bucket* S3 y las **reglas de transformación**. |
 
 Requisitos de las bases de datos: en un origen MySQL, el usuario necesita `SELECT` y `SHOW VIEW` sobre `*.*`; en un destino Aurora o RDS for PostgreSQL, un usuario con el rol `rds_superuser` (el usuario maestro lo tiene). La lista de orígenes de Schema Conversion nombra MySQL **5.5, 5.6, 5.7 y 8.0**, e indica además que admite todas las versiones de Amazon RDS que DMS acepta como origen, entre ellas RDS for MySQL 8.4.
 
@@ -166,9 +166,9 @@ La primera regla pasa a minúsculas las columnas de `ud5`; la segunda conserva c
 
 === "Consola AWS"
 
-    1. **DMS → Perfiles de instancia → Crear perfil de instancia**: VPC, grupo de subredes de DMS (el mismo de la instancia de replicación, apartado 8.3), grupo de seguridad y, en **Configuración de la conversión de esquemas**, el *bucket* S3 y su rol.
-    2. **Proveedores de datos → Crear proveedor de datos**, para el origen (**MySQL**) y el destino (**PostgreSQL**): servidor, puerto, base de datos, **Modo SSL** `verify-full` y certificado.
-    3. **Proyectos de migración → Crear proyecto de migración**: perfil de instancia, origen y destino con su **ID de secreto** y su **rol de IAM**, y las **reglas de transformación**.
+    1. **DMS → Convertir o trasladar a administrados → Perfiles de instancias → Crear perfil de instancia**: VPC, grupo de subredes de DMS (el mismo de la instancia de replicación, apartado 8.3) y grupo de seguridad.
+    2. **Proveedores de datos → Crear proveedor de datos**, con propósito **Conversión de esquemas**, para el origen (**MySQL**) y el destino (**PostgreSQL**): servidor, puerto, base de datos y **Modo SSL** `require`.
+    3. **Proyectos de migración → Crear proyecto de migración**, con propósito **Conversión de esquemas**: perfil de instancia; origen y destino con su **secreto** y su **rol de IAM**; en **Configuración de acceso al bucket S3**, el *bucket* existente y su rol; y las **reglas de transformación**.
     4. En el proyecto, **Conversión de esquemas → Iniciar conversión de esquemas** (*Launch schema conversion*).
     5. En el panel del origen, marcar el esquema → **Acciones → Evaluar** y, tras revisar el informe, **Acciones → Convertir**.
     6. En el panel del destino, marcar el esquema → **Acciones → Aplicar cambios** o **Guardar como SQL**.
@@ -180,10 +180,10 @@ La primera regla pasa a minúsculas las columnas de `ud5`; la segunda conserva c
     aws dms create-instance-profile --instance-profile-name $username-abdan-sc-perfil \
         --subnet-group-identifier $username-abdan-dms-subredes --vpc-security-groups sg-dms \
         --no-publicly-accessible --network-type IPV4
-    aws dms create-data-provider --data-provider-name $username-abdan-proveedor-mysql --engine mysql \
-        --settings "MySqlSettings={ServerName=<endpoint-mysql>,Port=3306,SslMode=verify-full,CertificateArn=<arn-certificado>}"
-    aws dms create-data-provider --data-provider-name $username-abdan-proveedor-postgres --engine postgres \
-        --settings "PostgreSqlSettings={ServerName=<endpoint-postgres>,Port=5432,DatabaseName=ud5,SslMode=verify-full,CertificateArn=<arn-certificado>}"
+    aws dms create-data-provider --data-provider-name $username-abdan-prov-mysql --engine mysql \
+        --settings "MySqlSettings={ServerName=<endpoint-mysql>,Port=3306,SslMode=require}"
+    aws dms create-data-provider --data-provider-name $username-abdan-prov-postgres --engine postgres \
+        --settings "PostgreSqlSettings={ServerName=<endpoint-postgres>,Port=5432,DatabaseName=ud5,SslMode=require}"
     aws dms create-migration-project --migration-project-name $username-abdan-sc-proyecto \
         --instance-profile-identifier <arn-perfil> \
         --source-data-provider-descriptors DataProviderIdentifier=<arn-proveedor-mysql>,SecretsManagerSecretId=$username-abdan-sc-origen,SecretsManagerAccessRoleArn=<arn-rol-ud5-2-sc> \
