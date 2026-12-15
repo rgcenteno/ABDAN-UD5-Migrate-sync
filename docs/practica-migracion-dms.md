@@ -346,6 +346,7 @@ No hace falta un grupo de parámetros propio: en RDS for PostgreSQL 17, el grupo
 5. Ejecute los siguientes comandos, sustituyendo los valores entre ángulos:
 
 ```bash
+bash
 sudo -iu ec2-user
 
 cat >> ~/.bashrc <<'FIN'
@@ -363,8 +364,8 @@ source ~/.bashrc
 
 sudo dnf install -y mariadb105 postgresql17
 mkdir -p ~/ud5/evidencias && cd ~/ud5
-aws s3 cp s3://$BUCKET/entrada/ ./entrada --recursive
-aws s3 cp s3://$BUCKET/scripts/ ./scripts --recursive
+aws s3 cp s3://$BUCKET/entrada/ . --recursive
+aws s3 cp s3://$BUCKET/scripts/ . --recursive
 ```
 
 Los *endpoints* de las bases de datos figuran en **RDS > Databases**, en la pestaña **Connectivity & security** de cada instancia.
@@ -454,7 +455,7 @@ Deje la rotación automática desactivada: la práctica dura una sesión.
 
 ### Paso 12. Crear el perfil de instancia y los proveedores de datos
 
-1. En **DMS > Instance profiles > Create instance profile**, configure:
+1. En **DMS > Convertir o trasladar instancias > Instance profiles > Create instance profile**, configure:
 
    | Parámetro                  | Valor                                                                                                        |
    | -------------------------- | ------------------------------------------------------------------------------------------------------------ |
