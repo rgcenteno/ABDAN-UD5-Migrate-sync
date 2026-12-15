@@ -467,17 +467,16 @@ Deje la rotación automática desactivada: la práctica dura una sesión.
    | Publicly accessible        | Desactivado                                                                                                  |
    | Schema conversion settings | *Bucket* `$username-abdan-migracion-<id-cuenta>-eu-south-2-an`, carpeta `sc`, rol `$username-abdan-ud5-2-sc` |
 
-2. En **DMS > Data providers > Create data provider**, cree los dos proveedores introduciendo los datos manualmente:
+2. En **DMS > Data providers > Create data provider**, cree los dos proveedores de datos con propósito "**Conversión de esquemas**" introduciendo los datos manualmente:
 
-   | Parámetro      | Origen                                | Destino                                  |
-   | -------------- | ------------------------------------- | ---------------------------------------- |
-   | Name           | `$username-abdan-proveedor-mysql`     | `$username-abdan-proveedor-postgres`     |
-   | Engine type    | MySQL                                 | PostgreSQL                               |
-   | Server name    | *Endpoint* de `$username-abdan-mysql` | *Endpoint* de `$username-abdan-postgres` |
-   | Port           | 3306                                  | 5432                                     |
-   | Database name  | —                                     | `ud5`                                    |
-   | SSL mode       | `verify-full`                         | `verify-full`                            |
-   | CA certificate | `$username-abdan-rds-ca`              | `$username-abdan-rds-ca`                 |
+   | Parámetro     | Origen                                | Destino                                  |
+   | ------------- | ------------------------------------- | ---------------------------------------- |
+   | Name          | `$username-abdan-proveedor-mysql`     | `$username-abdan-proveedor-postgres`     |
+   | Engine type   | MySQL                                 | PostgreSQL                               |
+   | Server name   | *Endpoint* de `$username-abdan-mysql` | *Endpoint* de `$username-abdan-postgres` |
+   | Port          | 3306                                  | 5432                                     |
+   | Database name | —                                     | `ud5`                                    |
+   | SSL mode      | `require`                             | `require`                                |
 
 ### Paso 13. Crear el proyecto de migración
 
