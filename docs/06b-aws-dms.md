@@ -118,7 +118,7 @@ En una migración heterogénea, antes de mover los datos hay que **convertir el 
 | Elemento | Función |
 |---|---|
 | **Perfil de instancia** | Red y seguridad: VPC, grupo de subredes (al menos dos zonas de disponibilidad) y grupo de seguridad desde el que se conecta a las bases de datos. |
-| **Proveedores de datos** | Conexión al origen y al destino: motor, servidor, puerto, base de datos y modo SSL. En la conversión entre motores distintos, la consola solo ofrece el modo `require`: cifra la conexión, pero no valida el certificado del servidor. |
+| **Proveedores de datos** | Conexión al origen y al destino: motor, servidor, puerto, base de datos y modo SSL. Schema Conversion no admite `verify-ca` ni `verify-full`, y DMS no admite `require` con MySQL: un proveedor MySQL se conecta sin cifrar (`none`) y uno PostgreSQL puede usar `require`. Si el servidor MySQL exige TLS a todas las conexiones, hay que exigirlo por usuario (`REQUIRE SSL`) y dejar sin esa exigencia al usuario de la conversión. |
 | **Secretos de Secrets Manager** | Credenciales de cada base de datos (`username` y `password`), con un **rol IAM** que permite a DMS leerlas. Puede ser el mismo rol que da acceso al *bucket*. |
 | ***Bucket* S3 y rol** | El *bucket*, con **control de versiones**, guarda los informes de evaluación y los *scripts* exportados. Se indica en el proyecto de migración. |
 | **Proyecto de migración** | Reúne el perfil de instancia, los dos proveedores de datos con sus secretos, el *bucket* S3 y las **reglas de transformación**. |
@@ -167,7 +167,7 @@ La primera regla pasa a minúsculas las columnas de `ud5`; la segunda conserva c
 === "Consola AWS"
 
     1. **DMS → Convertir o trasladar a administrados → Perfiles de instancias → Crear perfil de instancia**: VPC, grupo de subredes de DMS (el mismo de la instancia de replicación, apartado 8.3) y grupo de seguridad.
-    2. **Proveedores de datos → Crear proveedor de datos**, con propósito **Conversión de esquemas**, para el origen (**MySQL**) y el destino (**PostgreSQL**): servidor, puerto, base de datos y **Modo SSL** `require`.
+    2. **Proveedores de datos → Crear proveedor de datos**, con propósito **Conversión de esquemas**, para el origen (**MySQL**, **Modo SSL** `none`) y el destino (**PostgreSQL**, **Modo SSL** `require`): servidor, puerto y base de datos.
     3. **Proyectos de migración → Crear proyecto de migración**, con propósito **Conversión de esquemas**: perfil de instancia; origen y destino con su **secreto** y su **rol de IAM**; en **Configuración de acceso al bucket S3**, el *bucket* existente y su rol; y las **reglas de transformación**.
     4. En el proyecto, **Conversión de esquemas → Iniciar conversión de esquemas** (*Launch schema conversion*).
     5. En el panel del origen, marcar el esquema → **Acciones → Evaluar** y, tras revisar el informe, **Acciones → Convertir**.
@@ -181,7 +181,7 @@ La primera regla pasa a minúsculas las columnas de `ud5`; la segunda conserva c
         --subnet-group-identifier $username-abdan-dms-subredes --vpc-security-groups sg-dms \
         --no-publicly-accessible --network-type IPV4
     aws dms create-data-provider --data-provider-name $username-abdan-prov-mysql --engine mysql \
-        --settings "MySqlSettings={ServerName=<endpoint-mysql>,Port=3306,SslMode=require}"
+        --settings "MySqlSettings={ServerName=<endpoint-mysql>,Port=3306,SslMode=none}"
     aws dms create-data-provider --data-provider-name $username-abdan-prov-postgres --engine postgres \
         --settings "PostgreSqlSettings={ServerName=<endpoint-postgres>,Port=5432,DatabaseName=ud5,SslMode=require}"
     aws dms create-migration-project --migration-project-name $username-abdan-sc-proyecto \

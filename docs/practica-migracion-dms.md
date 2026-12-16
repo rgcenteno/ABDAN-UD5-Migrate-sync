@@ -271,7 +271,9 @@ En **RDS > Parameter groups**, cree `$username-abdan-mysql84-params`, con motor 
 | -------------------------- | ------ | ----------------------------- |
 | `binlog_format`            | `ROW`  | Captura de cambios por DMS    |
 | `binlog_row_image`         | `full` | Imagen completa de cada fila  |
-| `require_secure_transport` | `1`    | Rechazo de conexiones sin TLS |
+| `require_secure_transport` | `0`    | Admite conexiones sin TLS, que solo necesita DMS Schema Conversion (paso 12) |
+
+> DMS Schema Conversion no puede conectarse a MySQL con TLS (véase el paso 12). Por eso el servidor no exige TLS a todas las conexiones, sino a cada usuario: `dms_user` se crea con `REQUIRE SSL` en el paso 9.
 
 ### Paso 5. Crear la instancia de origen
 
@@ -401,7 +403,7 @@ Se carga la base de datos y se crean en MySQL dos usuarios: `dms_user`, para la 
     --8<-- "docs/scripts/00-fuente-usuario-dms.sql"
     ```
 
-Las dos cuentas solo se admiten desde la VPC y exigen TLS. Sus privilegios son los mínimos que documenta AWS:
+Las dos cuentas solo se admiten desde la VPC (`10.0.%`). `dms_user` exige TLS (`REQUIRE SSL`); `sc_user` no puede exigirlo, porque DMS Schema Conversion solo se conecta a MySQL sin cifrar. Sus privilegios son los mínimos que documenta AWS:
 
 | Usuario    | Privilegio                                 | Justificación                               |
 | ---------- | ------------------------------------------ | ------------------------------------------- |
@@ -482,9 +484,9 @@ El perfil fija **dónde se ejecuta** la conversión: en las subredes privadas de
 | Server name                    | *Endpoint* de `$username-abdan-mysql` | *Endpoint* de `$username-abdan-postgres` |
 | Port                           | 3306                                  | 5432                                     |
 | Database name                  | —                                     | `ud5`                                    |
-| Secure Socket Layer (SSL) mode | `require`                             | `require`                                |
+| Secure Socket Layer (SSL) mode | `none`                                | `require`                                |
 
-Con `require`, la conexión va cifrada con TLS, pero no se comprueba el certificado del servidor. En los proyectos de conversión entre motores distintos, la consola no ofrece un modo más restrictivo. Los *endpoints* de la tarea de DMS (paso 16) sí usarán `verify-full`.
+DMS Schema Conversion no admite los modos `verify-ca` ni `verify-full` en ningún proveedor, y DMS no admite `require` con MySQL. Por eso el proveedor de MySQL usa `none` (sin cifrar) y el de PostgreSQL usa `require` (cifrado, sin comprobar el certificado del servidor). La conexión sin cifrar a MySQL se limita con tres medidas: viaja solo por las subredes privadas de `vpc-abdan`, solo la admite `$username-abdan-mysql-sg` desde `$username-abdan-dms-sg`, y `sc_user` solo puede leer metadatos. Los *endpoints* de la tarea de DMS (paso 16), que sí trasladan los datos, usan `verify-full`.
 
 ### Paso 13. Crear el proyecto de migración
 
@@ -513,7 +515,7 @@ En **DMS > Convert or migrate to managed > Migration projects > Create migration
 | Amazon S3 bucket       | **Use an existing S3 bucket**: `s3://$username-abdan-migracion-<id-cuenta>-eu-south-2-an/sc` Fíjate en que elegimos el destino `/sc` dentro del bucket. |
 | IAM role for S3 bucket | **Use an existing IAM role**: `$username-abdan-ud5-2-sc`                                                                                                |
 
-No elija las opciones **Create and use a new IAM role** ni **Create and use a new S3 bucket**: crearían recursos con nombres que no siguen la convención de la práctica y con permisos más amplios que los necesarios. El rol `$username-abdan-ud5-2-sc` ya tiene los permisos exactos para los dos secretos y para el prefijo `sc/` del *bucket*.
+No elija las opciones **Create and use a new IAM role** ni **Create and use a new S3 bucket**: crearían recursos con nombres que no siguen la convención de la práctica y con permisos más amplios que los necesarios. El rol `$username-abdan-ud5-2-sc` ya tiene los permisos necesarios para los dos secretos y para el *bucket*.
 
 **Transformation rules:** elija la pestaña **JSON** y pegue el contenido de `reglas-conversion.json`. El editor debe indicar **Errors: 0**.
 
@@ -739,7 +741,7 @@ Marque cada control únicamente cuando disponga de la evidencia indicada.
 
 | Control                                                                     | Evidencia exigida                                                                                                              | Paso           | Comprobado |
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |:--------------:|:----------:|
-| Los datos viajan cifrados con TLS.                                          | Proveedores de datos en `require`, *endpoints* en `verify-full`, conexión sin TLS rechazada y consultas de sesiones TLS de DMS | 10, 12, 16, 18 | ☐          |
+| Los datos viajan cifrados con TLS.                                          | *Endpoints* en `verify-full`, `dms_user` con `REQUIRE SSL`, conexión sin TLS rechazada en PostgreSQL y consultas de sesiones TLS de DMS (el proveedor de MySQL va sin TLS por limitación de Schema Conversion) | 10, 12, 16, 18 | ☐          |
 | Los datos están cifrados en reposo.                                         | Las dos instancias con **Encryption: Enabled** y el *bucket* con SSE-S3                                                        | 3, 5, 6        | ☐          |
 | Los roles y usuarios tienen solo los permisos necesarios.                   | Políticas de los roles `$username-abdan-ud5-2-*` y privilegios de `dms_user`, `sc_user` y `dms_target`                         | 1, 9, 10, 15   | ☐          |
 | Los recursos no están expuestos a Internet.                                 | **Public access: No** en RDS y DMS, e instancia de administración sin IP pública                                               | 5, 6, 7, 8     | ☐          |
@@ -781,11 +783,12 @@ Entregue una memoria en PDF con:
 1. La lista de comprobación completada y las capturas exigidas, sin contraseñas ni valores secretos.
 2. El informe de evaluación de DMS Schema Conversion, el código convertido (`evidencias/sc/`) y los archivos `final-mysql.tsv` y `final-postgres.tsv`.
 3. La respuesta razonada a estas cuestiones:
-   - ¿Qué elementos de acción mostró el informe de evaluación? Para cada regla de transformación, indique qué tipo habría generado la conversión sin ella y qué consecuencia habría tenido en la validación o en las consultas.
-   - ¿Por qué se retiran las claves ajenas antes de la carga y se restablecen después de detener la tarea?
-   - ¿Por qué la tarea de DMS necesita su propia regla de minúsculas, si ya la aplicó DMS Schema Conversion?
-   - El secreto de destino usa el usuario maestro `adminud5`. ¿Por qué lo exige DMS Schema Conversion y qué medidas compensan ese privilegio elevado?
-   - En esta práctica no se ha configurado ninguna notificación de errores. Describa qué servicios usaría para recibir un correo si la tarea fallase, con ayuda del apartado [Eventos y notificaciones](07-seguridad-monitorizacion-auditoria.md#62-eventos-y-notificaciones).
+    - ¿Qué elementos de acción mostró el informe de evaluación? Para cada regla de transformación, indique qué tipo habría generado la conversión sin ella y qué consecuencia habría tenido en la validación o en las consultas.
+    - ¿Por qué se retiran las claves ajenas antes de la carga y se restablecen después de detener la tarea?
+    - ¿Por qué la tarea de DMS necesita su propia regla de minúsculas, si ya la aplicó DMS Schema Conversion?
+    - El proveedor de datos de MySQL se conecta sin TLS. ¿Por qué no se ha podido evitar y qué medidas limitan el riesgo? ¿Por qué esa limitación no afecta a la confidencialidad de las filas migradas?
+    - El secreto de destino usa el usuario maestro `adminud5`. ¿Por qué lo exige DMS Schema Conversion y qué medidas compensan ese privilegio elevado?
+    - En esta práctica no se ha configurado ninguna notificación de errores. Describa qué servicios usaría para recibir un correo si la tarea fallase, con ayuda del apartado [Eventos y notificaciones](07-seguridad-monitorizacion-auditoria.md#62-eventos-y-notificaciones).
 
 ## Referencias
 

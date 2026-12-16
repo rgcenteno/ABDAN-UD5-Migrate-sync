@@ -10,7 +10,8 @@ GRANT SELECT ON ud5.* TO 'dms_user'@'10.0.%';                              -- ca
 GRANT REPLICATION CLIENT, REPLICATION SLAVE ON *.* TO 'dms_user'@'10.0.%'; -- CDC
 
 -- Usuario de DMS Schema Conversion: solo lectura de los metadatos.
-CREATE USER 'sc_user'@'10.0.%' IDENTIFIED BY '<CLAVE_SC>' REQUIRE SSL;
+-- Sin REQUIRE SSL: Schema Conversion solo se conecta a MySQL sin cifrar.
+CREATE USER 'sc_user'@'10.0.%' IDENTIFIED BY '<CLAVE_SC>';
 GRANT SELECT, SHOW VIEW ON *.* TO 'sc_user'@'10.0.%';
 
 -- Conserva los registros binarios durante 24 horas para la replicación.
