@@ -776,9 +776,9 @@ En el paso 17 se activaron los registros de la tarea. DMS escribe en ellos, lín
 
 La tarea pasa por dos fases, que se distinguen en el registro:
 
-| Fase | Qué hace DMS |
-| --- | --- |
-| **Carga completa** (*full load*) | Copia, tabla por tabla, todas las filas que hay en el origen en ese momento. |
+| Fase                                                         | Qué hace DMS                                                                                                                                                                                                                                                    |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Carga completa** (*full load*)                             | Copia, tabla por tabla, todas las filas que hay en el origen en ese momento.                                                                                                                                                                                    |
 | **CDC** (*Change Data Capture*, captura de datos de cambios) | Lee el registro binario de MySQL y aplica en el destino cada `INSERT`, `UPDATE` y `DELETE` que se produce en el origen después de la carga. Es lo que mantiene sincronizado el destino mientras las aplicaciones siguen usando el origen, hasta la conmutación. |
 
 Para localizar esas fases:
@@ -786,9 +786,9 @@ Para localizar esas fases:
 1. En **CloudWatch > Logs > Log management**, pestaña **Log groups**, escriba `dms-tasks` en el cuadro de búsqueda y desmarque **Exact match**. Aparecerán los grupos de DMS de la cuenta: el de su tarea, `dms-tasks-$username-abdan-dms-ri`, que lleva el nombre de su instancia de replicación, y uno o varios `dms-tasks-sct-<identificador>`, de DMS Schema Conversion, que son los primeros que hay que consultar si **Launch schema conversion**, **Assess** o **Convert** fallan.
 2. Abra `dms-tasks-$username-abdan-dms-ri` y, en **Log streams**, su única secuencia, `dms-task-<identificador>`.
 3. En el cuadro **Filter events**, escriba un término para mostrar solo las líneas que lo contienen; para buscar una frase, escríbala entre comillas dobles:
-    - `load` muestra la carga completa: para cada tabla hay una línea de inicio y otra de fin, con el número de filas cargadas, que debe coincidir con la tabla anterior.
-    - `CDC` o `replication` muestran el momento en que termina la carga y la tarea pasa a replicar cambios.
-    - `]E:` muestra solo los errores, y `]W:`, solo los avisos. Si la tarea ha ido bien, no debería haber errores.
+   - `load` muestra la carga completa: para cada tabla hay una línea de inicio y otra de fin, con el número de filas cargadas, que debe coincidir con la tabla anterior.
+   - `CDC` o `replication` muestran el momento en que termina la carga y la tarea pasa a replicar cambios.
+   - `]E:` muestra solo los errores, y `]W:`, solo los avisos. Si la tarea ha ido bien, no debería haber errores.
 
 > El texto exacto de los mensajes puede cambiar entre versiones de DMS; si un término no devuelve resultados, pruebe con otro o recorra el registro desde el principio. Si la página de la secuencia no carga, use **Search log group** desde el grupo, que permite el mismo filtro.
 
@@ -826,7 +826,7 @@ Con la tarea en curso, ejecute en el origen una transacción de prueba:
     --8<-- "docs/scripts/06-prueba-cdc.sql"
     ```
 
-La transacción inserta una fila en `log` y otra en `producto`, actualiza una fila de `producto` y otra de `trabajadores`, y elimina una fila de `log`. Compruebe el resultado en el destino:
+La transacción inserta una fila en `log` y otra en `producto`, actualiza una fila de `producto` y otra de `trabajadores`, y elimina una fila de `log`. Compruebe que se han replicado los cambios en el destino:
 
 ```bash
 pg -c "SELECT id_producto, codigo, nombre, descripcion, coste
