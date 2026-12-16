@@ -696,6 +696,15 @@ En **DMS > Migrate or replicate > Tasks > Create task**, complete el formulario 
 | Task mode                  | Provisioned                        |
 | Provisioned instance       | `$username-abdan-dms-ri`           |
 | Task type                  | **Migrate and replicate** (carga completa y CDC) |
+| How long do you plan to continue replicating…? | **For a limited time** (pregunta informativa que aparece al elegir el tipo de tarea; no cambia el comportamiento) |
+
+**CDC settings** (aparece al elegir **Migrate and replicate**):
+
+| Parámetro                                  | Valor                                   |
+| ------------------------------------------ | --------------------------------------- |
+| CDC stop mode for source transactions      | **Disable custom CDC stop mode**        |
+
+Con el modo de detención personalizado, la replicación se detendría sola en un instante o una posición del registro binario. En la práctica, la tarea se detiene a mano en la conmutación (paso 20).
 
 **Settings** (con **Editing mode: Wizard**):
 
@@ -707,6 +716,11 @@ En **DMS > Migrate or replicate > Tasks > Create task**, complete el formulario 
 | Maximum LOB size (KB)            | 32                                           |
 | Data validation                  | **Validation with data migration**           |
 | Task logs                        | Marque **Turn on CloudWatch logs**           |
+| Batch-optimized apply            | Sin marcar                                   |
+
+En **Advanced settings**, despliegue la sección y escriba `awsdms_control` en **Create control table in target using schema**. Deje los demás valores como están.
+
+> DMS crea en el destino unas **tablas de control** con el estado de la tarea y el resultado de la validación, entre ellas `awsdms_validation_failures_v1`. Si no se indica un esquema, las crearía en `public`, mezcladas con las de la base de datos. Con `awsdms_control` quedan separadas y se pueden borrar fácilmente al terminar; el usuario `dms_target` puede crear ese esquema gracias al permiso `CREATE` del paso 10, y el paso 20 consulta los fallos de validación en él.
 
 !!! danger "Modo de preparación de la tabla de destino"
     La opción que propone la consola es **Drop tables on target**, que borraría las tablas creadas por DMS Schema Conversion y las volvería a crear sin claves ajenas, sin índices secundarios y con los tipos que elija DMS. Elija siempre **Do nothing**: las tablas ya existen y solo hay que cargar los datos.
