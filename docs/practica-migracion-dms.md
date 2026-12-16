@@ -766,7 +766,33 @@ Abra la tarea en **DMS > Migrate or replicate > Tasks** y compruebe:
 | `trabajadores`       | 742            |
 | `usuario_sistema`    | 3              |
 
-En **CloudWatch > Logs > Log management > Log groups**, abra `dms-tasks-$username-abdan-dms-ri` y su única secuencia, `dms-task-<identificador>`. Localice el inicio de la carga completa y el paso al CDC. En la misma lista verá otro grupo, `dms-tasks-sct-<identificador>`, con los registros de DMS Schema Conversion.
+#### Registros de la tarea en CloudWatch
+
+En el paso 17 se activaron los registros de la tarea. DMS escribe en ellos, línea a línea, lo que hace en cada momento: conexiones a los *endpoints*, inicio y fin de la carga de cada tabla, paso a la replicación, avisos y errores. Son importantes por tres motivos:
+
+- **Diagnóstico.** Cuando una tabla queda en **Table error** o la tarea se detiene, la consola solo muestra el estado; la causa (un permiso, una columna inexistente, un tipo incompatible) está en el registro.
+- **Evidencia.** Dejan constancia, con fecha y hora, de cuándo empezó y terminó cada fase. En una migración real forman parte de la documentación que demuestra cómo se hizo.
+- **Auditoría.** Junto con CloudTrail, permiten reconstruir qué ocurrió si algo sale mal después de la conmutación.
+
+La tarea pasa por dos fases, que se distinguen en el registro:
+
+| Fase | Qué hace DMS |
+| --- | --- |
+| **Carga completa** (*full load*) | Copia, tabla por tabla, todas las filas que hay en el origen en ese momento. |
+| **CDC** (*Change Data Capture*, captura de datos de cambios) | Lee el registro binario de MySQL y aplica en el destino cada `INSERT`, `UPDATE` y `DELETE` que se produce en el origen después de la carga. Es lo que mantiene sincronizado el destino mientras las aplicaciones siguen usando el origen, hasta la conmutación. |
+
+Para localizar esas fases:
+
+1. En **CloudWatch > Logs > Log management**, pestaña **Log groups**, escriba `dms-tasks` en el cuadro de búsqueda y desmarque **Exact match**. Aparecerán los grupos de DMS de la cuenta: el de su tarea, `dms-tasks-$username-abdan-dms-ri`, que lleva el nombre de su instancia de replicación, y uno o varios `dms-tasks-sct-<identificador>`, de DMS Schema Conversion, que son los primeros que hay que consultar si **Launch schema conversion**, **Assess** o **Convert** fallan.
+2. Abra `dms-tasks-$username-abdan-dms-ri` y, en **Log streams**, su única secuencia, `dms-task-<identificador>`.
+3. En el cuadro **Filter events**, escriba un término para mostrar solo las líneas que lo contienen; para buscar una frase, escríbala entre comillas dobles:
+    - `load` muestra la carga completa: para cada tabla hay una línea de inicio y otra de fin, con el número de filas cargadas, que debe coincidir con la tabla anterior.
+    - `CDC` o `replication` muestran el momento en que termina la carga y la tarea pasa a replicar cambios.
+    - `]E:` muestra solo los errores, y `]W:`, solo los avisos. Si la tarea ha ido bien, no debería haber errores.
+
+> El texto exacto de los mensajes puede cambiar entre versiones de DMS; si un término no devuelve resultados, pruebe con otro o recorra el registro desde el principio. Si la página de la secuencia no carga, use **Search log group** desde el grupo, que permite el mismo filtro.
+
+Anote la hora de fin de la carga y la del paso al CDC: le servirán en el paso 19 para localizar, a continuación, los cambios replicados.
 
 Por último, verifique que las conexiones de la tarea usan TLS. En PostgreSQL se consultan las sesiones abiertas por `dms_target`:
 
