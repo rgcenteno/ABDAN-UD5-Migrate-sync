@@ -702,6 +702,7 @@ En **DMS > Migrate or replicate > Tasks > Create task**, complete el formulario 
 | Parámetro                        | Valor                                        |
 | -------------------------------- | -------------------------------------------- |
 | Target table preparation mode    | **Do nothing**                               |
+| Stop after load completion       | **Don't stop**                               |
 | Include LOB columns in replication | Limited LOB mode                           |
 | Maximum LOB size (KB)            | 32                                           |
 | Data validation                  | **Validation with data migration**           |
