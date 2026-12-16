@@ -687,36 +687,36 @@ En **DMS > Migrate or replicate > Tasks > Create task**, complete el formulario 
 
 **Task configuration:**
 
-| Parámetro                  | Valor                              |
-| -------------------------- | ---------------------------------- |
-| Task identifier            | `$username-abdan-migracion`        |
-| Descriptive ARN            | Vacío                              |
-| Source database endpoint   | `$username-abdan-origen-mysql`     |
-| Target database endpoint   | `$username-abdan-destino-postgres` |
-| Task mode                  | Provisioned                        |
-| Provisioned instance       | `$username-abdan-dms-ri`           |
-| Task type                  | **Migrate and replicate** (carga completa y CDC) |
+| Parámetro                                      | Valor                                                                                                             |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Task identifier                                | `$username-abdan-migracion`                                                                                       |
+| Descriptive ARN                                | Vacío                                                                                                             |
+| Source database endpoint                       | `$username-abdan-origen-mysql`                                                                                    |
+| Target database endpoint                       | `$username-abdan-destino-postgres`                                                                                |
+| Task mode                                      | Provisioned                                                                                                       |
+| Provisioned instance                           | `$username-abdan-dms-ri`                                                                                          |
+| Task type                                      | **Migrate and replicate** (carga completa y CDC)                                                                  |
 | How long do you plan to continue replicating…? | **For a limited time** (pregunta informativa que aparece al elegir el tipo de tarea; no cambia el comportamiento) |
 
 **CDC settings** (aparece al elegir **Migrate and replicate**):
 
-| Parámetro                                  | Valor                                   |
-| ------------------------------------------ | --------------------------------------- |
-| CDC stop mode for source transactions      | **Disable custom CDC stop mode**        |
+| Parámetro                             | Valor                            |
+| ------------------------------------- | -------------------------------- |
+| CDC stop mode for source transactions | **Disable custom CDC stop mode** |
 
 Con el modo de detención personalizado, la replicación se detendría sola en un instante o una posición del registro binario. En la práctica, la tarea se detiene a mano en la conmutación (paso 20).
 
 **Settings** (con **Editing mode: Wizard**):
 
-| Parámetro                        | Valor                                        |
-| -------------------------------- | -------------------------------------------- |
-| Target table preparation mode    | **Do nothing**                               |
-| Stop after load completion       | **Don't stop**                               |
-| Include LOB columns in replication | Limited LOB mode                           |
-| Maximum LOB size (KB)            | 32                                           |
-| Data validation                  | **Validation with data migration**           |
-| Task logs                        | Marque **Turn on CloudWatch logs**           |
-| Batch-optimized apply            | Sin marcar                                   |
+| Parámetro                          | Valor                              |
+| ---------------------------------- | ---------------------------------- |
+| Target table preparation mode      | **Do nothing**                     |
+| Stop after load completion         | **Don't stop**                     |
+| Include LOB columns in replication | Limited LOB mode                   |
+| Maximum LOB size (KB)              | 32                                 |
+| Data validation                    | **Validation with data migration** |
+| Task logs                          | Marque **Turn on CloudWatch logs** |
+| Batch-optimized apply              | Sin marcar                         |
 
 En **Advanced settings**, despliegue la sección y escriba `awsdms_control` en **Create control table in target using schema**. Deje los demás valores como están.
 
@@ -755,7 +755,7 @@ Abra la tarea en **DMS > Migrate or replicate > Tasks** y compruebe:
 3. La tabla **Table statistics** tiene muchas columnas; desplácela horizontalmente. **Total rows** y **Full load rows** deben coincidir con el apartado 4. Las columnas de cambios (*Inserts*, *Deletes*, *Updates*…) estarán a 0 hasta el paso 19.
 
 | Tabla                | Full load rows |
-| -------------------- | -------------: |
+| -------------------- | --------------:|
 | `aux_countries`      | 246            |
 | `aux_rol`            | 3              |
 | `aux_rol_trabajador` | 6              |
@@ -766,7 +766,7 @@ Abra la tarea en **DMS > Migrate or replicate > Tasks** y compruebe:
 | `trabajadores`       | 742            |
 | `usuario_sistema`    | 3              |
 
-En **CloudWatch > Log groups**, abra `dms-tasks-$username-abdan-dms-ri` y su única secuencia, `dms-task-<identificador>`. Localice el inicio de la carga completa y el paso al CDC. En la misma lista verá otro grupo, `dms-tasks-sct-<identificador>`, con los registros de DMS Schema Conversion.
+En **CloudWatch > Logs > Log management > Log groups**, abra `dms-tasks-$username-abdan-dms-ri` y su única secuencia, `dms-task-<identificador>`. Localice el inicio de la carga completa y el paso al CDC. En la misma lista verá otro grupo, `dms-tasks-sct-<identificador>`, con los registros de DMS Schema Conversion.
 
 Por último, verifique que las conexiones de la tarea usan TLS. En PostgreSQL se consultan las sesiones abiertas por `dms_target`:
 
@@ -889,20 +889,20 @@ Marque cada control únicamente cuando disponga de la evidencia indicada.
 
 ## 7. Resolución de problemas
 
-| Síntoma                                                 | Causa probable                                    | Actuación                                                                                                                                                                                                                                                                                          |
-| ------------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No se conecta Session Manager                           | Sin salida a Internet o sin permisos              | Compruebe que la instancia está en `PrivateSubnet` y que usa el perfil `$username-abdan-ud5-2-admin`.                                                                                                                                                                                              |
-| **Launch schema conversion** o **Assess** fallan        | Red, secreto o rol del proyecto                   | Revise que `$username-abdan-mysql-sg` y `$username-abdan-postgres-sg` admiten `$username-abdan-dms-sg`, el nombre de los secretos y la política del rol `$username-abdan-ud5-2-sc`. Consulte el grupo de registros `dms-tasks-sct*` en CloudWatch.                                                 |
-| No se aplica una regla de transformación                | Patrón o nombre de columna incorrecto             | Compruebe el nombre exacto en el panel del origen, modifique el proyecto y repita **Convert**.                                                                                                                                                                                                     |
-| El esquema `ud5` no existe en PostgreSQL tras convertir | **Convert** solo genera el esquema en el proyecto | Seleccione `ud5` en el panel del destino y ejecute **Actions > Apply changes** (paso 15).                                                                                                                                                                                                          |
-| **Actions** aparece desactivado                         | Ningún objeto seleccionado                        | Haga clic sobre el nombre del objeto, no solo en su casilla.                                                                                                                                                                                                                                       |
-| `dnf` agota el tiempo de espera                         | Sin ruta al NAT Gateway                           | Compruebe que la subred usa la tabla `vpc-abdan-private-rt`.                                                                                                                                                                                                                                       |
-| Falla la prueba de conexión por tiempo de espera (`i/o timeout`) | Grupo de seguridad | Compruebe que `$username-abdan-dms-ri` usa `$username-abdan-dms-sg` y no `default` (paso 7), y que los grupos de las bases de datos admiten ese grupo. |
-| Error de certificado                                    | Certificado o nombre de servidor incorrecto       | Use `$username-abdan-rds-ca` y el *endpoint* exacto de la consola.                                                                                                                                                                                                                                 |
-| Error de autenticación de MySQL                         | Complemento de autenticación                      | En MySQL 8.4, `mysql_native_password` está desactivado por defecto. Ponga el parámetro `mysql_native_password` a `ON` en `$username-abdan-mysql84-params`, reinicie la instancia, ejecute `ALTER USER 'dms_user'@'10.0.%' IDENTIFIED WITH mysql_native_password BY '<clave>';` y repita la prueba. |
-| Tabla en **Table error**                                | Tabla no creada o columna distinta                | Revise el registro de la tarea, la regla de minúsculas de la tarea y el esquema aplicado en el paso 15.                                                                                                                                                                                            |
-| Tabla en error por clave ajena                          | No se ejecutó `02-destino-preparar-carga.sql`     | Detenga la tarea, ejecute el script y use **Restart** en la tarea.                                                                                                                                                                                                                                 |
-| Falla el CDC por el registro binario                    | Parámetros no aplicados o copias desactivadas     | Revise los pasos 4 y 5, reinicie `$username-abdan-mysql` y compruebe la retención.                                                                                                                                                                                                                 |
+| Síntoma                                                          | Causa probable                                    | Actuación                                                                                                                                                                                                                                                                                          |
+| ---------------------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No se conecta Session Manager                                    | Sin salida a Internet o sin permisos              | Compruebe que la instancia está en `PrivateSubnet` y que usa el perfil `$username-abdan-ud5-2-admin`.                                                                                                                                                                                              |
+| **Launch schema conversion** o **Assess** fallan                 | Red, secreto o rol del proyecto                   | Revise que `$username-abdan-mysql-sg` y `$username-abdan-postgres-sg` admiten `$username-abdan-dms-sg`, el nombre de los secretos y la política del rol `$username-abdan-ud5-2-sc`. Consulte el grupo de registros `dms-tasks-sct*` en CloudWatch.                                                 |
+| No se aplica una regla de transformación                         | Patrón o nombre de columna incorrecto             | Compruebe el nombre exacto en el panel del origen, modifique el proyecto y repita **Convert**.                                                                                                                                                                                                     |
+| El esquema `ud5` no existe en PostgreSQL tras convertir          | **Convert** solo genera el esquema en el proyecto | Seleccione `ud5` en el panel del destino y ejecute **Actions > Apply changes** (paso 15).                                                                                                                                                                                                          |
+| **Actions** aparece desactivado                                  | Ningún objeto seleccionado                        | Haga clic sobre el nombre del objeto, no solo en su casilla.                                                                                                                                                                                                                                       |
+| `dnf` agota el tiempo de espera                                  | Sin ruta al NAT Gateway                           | Compruebe que la subred usa la tabla `vpc-abdan-private-rt`.                                                                                                                                                                                                                                       |
+| Falla la prueba de conexión por tiempo de espera (`i/o timeout`) | Grupo de seguridad                                | Compruebe que `$username-abdan-dms-ri` usa `$username-abdan-dms-sg` y no `default` (paso 7), y que los grupos de las bases de datos admiten ese grupo.                                                                                                                                             |
+| Error de certificado                                             | Certificado o nombre de servidor incorrecto       | Use `$username-abdan-rds-ca` y el *endpoint* exacto de la consola.                                                                                                                                                                                                                                 |
+| Error de autenticación de MySQL                                  | Complemento de autenticación                      | En MySQL 8.4, `mysql_native_password` está desactivado por defecto. Ponga el parámetro `mysql_native_password` a `ON` en `$username-abdan-mysql84-params`, reinicie la instancia, ejecute `ALTER USER 'dms_user'@'10.0.%' IDENTIFIED WITH mysql_native_password BY '<clave>';` y repita la prueba. |
+| Tabla en **Table error**                                         | Tabla no creada o columna distinta                | Revise el registro de la tarea, la regla de minúsculas de la tarea y el esquema aplicado en el paso 15.                                                                                                                                                                                            |
+| Tabla en error por clave ajena                                   | No se ejecutó `02-destino-preparar-carga.sql`     | Detenga la tarea, ejecute el script y use **Restart** en la tarea.                                                                                                                                                                                                                                 |
+| Falla el CDC por el registro binario                             | Parámetros no aplicados o copias desactivadas     | Revise los pasos 4 y 5, reinicie `$username-abdan-mysql` y compruebe la retención.                                                                                                                                                                                                                 |
 
 ## 8. Limpieza de recursos
 
@@ -924,12 +924,12 @@ Entregue una memoria en PDF con:
 1. La lista de comprobación completada y las capturas exigidas, sin contraseñas ni valores secretos.
 2. El informe de evaluación de DMS Schema Conversion, el código convertido (`evidencias/sc/`) y los archivos `final-mysql.tsv` y `final-postgres.tsv`.
 3. La respuesta razonada a estas cuestiones:
-    - ¿Qué elementos de acción mostró el informe de evaluación? Para cada regla de transformación, indique qué tipo habría generado la conversión sin ella y qué consecuencia habría tenido en la validación o en las consultas.
-    - ¿Por qué se retiran las claves ajenas antes de la carga y se restablecen después de detener la tarea?
-    - ¿Por qué la tarea de DMS necesita su propia regla de minúsculas, si ya la aplicó DMS Schema Conversion?
-    - El proveedor de datos de MySQL se conecta sin TLS. ¿Por qué no se ha podido evitar y qué medidas limitan el riesgo? ¿Por qué esa limitación no afecta a la confidencialidad de las filas migradas?
-    - El secreto de destino usa el usuario maestro `adminud5`. ¿Por qué lo exige DMS Schema Conversion y qué medidas compensan ese privilegio elevado?
-    - En esta práctica no se ha configurado ninguna notificación de errores. Describa qué servicios usaría para recibir un correo si la tarea fallase, con ayuda del apartado [Eventos y notificaciones](07-seguridad-monitorizacion-auditoria.md#62-eventos-y-notificaciones).
+   - ¿Qué elementos de acción mostró el informe de evaluación? Para cada regla de transformación, indique qué tipo habría generado la conversión sin ella y qué consecuencia habría tenido en la validación o en las consultas.
+   - ¿Por qué se retiran las claves ajenas antes de la carga y se restablecen después de detener la tarea?
+   - ¿Por qué la tarea de DMS necesita su propia regla de minúsculas, si ya la aplicó DMS Schema Conversion?
+   - El proveedor de datos de MySQL se conecta sin TLS. ¿Por qué no se ha podido evitar y qué medidas limitan el riesgo? ¿Por qué esa limitación no afecta a la confidencialidad de las filas migradas?
+   - El secreto de destino usa el usuario maestro `adminud5`. ¿Por qué lo exige DMS Schema Conversion y qué medidas compensan ese privilegio elevado?
+   - En esta práctica no se ha configurado ninguna notificación de errores. Describa qué servicios usaría para recibir un correo si la tarea fallase, con ayuda del apartado [Eventos y notificaciones](07-seguridad-monitorizacion-auditoria.md#62-eventos-y-notificaciones).
 
 ## Referencias
 
