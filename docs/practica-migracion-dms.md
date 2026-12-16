@@ -161,6 +161,8 @@ La política de confianza de `$username-abdan-ud5-2-sc` es:
 
 Cree las políticas insertadas en **Add permissions > Create inline policy > JSON**. Escriba su `$username` real en los ARN: IAM no sustituye variables.
 
+La política `sc-secretos-y-bucket` concede los permisos sobre los objetos de todo el *bucket*, y no solo del prefijo `sc/`, porque la consola comprueba al crear el proyecto que el rol puede escribir en el *bucket* y rechaza un permiso limitado a un prefijo.
+
 El *bucket* se creará en el paso 3 en el **espacio de nombres regional de la cuenta**, por lo que su nombre completo será `$username-abdan-migracion-<id-cuenta>-eu-south-2-an`. Es el nombre que debe figurar en los ARN.
 
 === "sc-secretos-y-bucket"
@@ -185,7 +187,7 @@ El *bucket* se creará en el paso 3 en el **espacio de nombres regional de la cu
           "Sid": "ObjetosDeLaConversion",
           "Effect": "Allow",
           "Action": ["s3:PutObject", "s3:GetObject", "s3:GetObjectVersion"],
-          "Resource": "arn:aws:s3:::$username-abdan-migracion-<id-cuenta>-eu-south-2-an/sc/*"
+          "Resource": "arn:aws:s3:::$username-abdan-migracion-<id-cuenta>-eu-south-2-an/*"
         }
       ]
     }
@@ -460,27 +462,27 @@ Deje la rotación automática desactivada: la práctica dura una sesión.
 
 **Perfil de instancia.** En **DMS > Convert or migrate to managed > Instance profiles > Create instance profile**, configure:
 
-| Parámetro                         | Valor                          |
-| --------------------------------- | ------------------------------ |
-| Name                              | `$username-abdan-sc-perfil`    |
-| Network type                      | IPv4                           |
-| Virtual private cloud (VPC) for IPv4 | `vpc-abdan`                 |
-| Subnet group                      | `$username-abdan-dms-subredes` |
-| VPC security groups               | `$username-abdan-dms-sg`       |
-| Public IP / Publicly accessible   | No                             |
+| Parámetro                            | Valor                          |
+| ------------------------------------ | ------------------------------ |
+| Name                                 | `$username-abdan-sc-perfil`    |
+| Network type                         | IPv4                           |
+| Virtual private cloud (VPC) for IPv4 | `vpc-abdan`                    |
+| Subnet group                         | `$username-abdan-dms-subredes` |
+| VPC security groups                  | `$username-abdan-dms-sg`       |
+| Public IP / Publicly accessible      | No                             |
 
 El perfil fija **dónde se ejecuta** la conversión: en las subredes privadas de `vpc-abdan` y con el grupo `$username-abdan-dms-sg`, que es el que admiten los grupos de las bases de datos.
 
 **Proveedores de datos.** En **DMS > Convert or migrate to managed > Data providers > Create data provider**, cree los dos proveedores con el propósito **Schema conversion**, introduciendo los datos manualmente:
 
-| Parámetro             | Origen                                | Destino                                  |
-| --------------------- | ------------------------------------- | ---------------------------------------- |
-| Name                  | `$username-abdan-prov-mysql`          | `$username-abdan-prov-postgres`          |
-| Engine type           | MySQL                                 | PostgreSQL                               |
-| Server name           | *Endpoint* de `$username-abdan-mysql` | *Endpoint* de `$username-abdan-postgres` |
-| Port                  | 3306                                  | 5432                                     |
-| Database name         | —                                     | `ud5`                                    |
-| Secure Socket Layer (SSL) mode | `require`                    | `require`                                |
+| Parámetro                      | Origen                                | Destino                                  |
+| ------------------------------ | ------------------------------------- | ---------------------------------------- |
+| Name                           | `$username-abdan-prov-mysql`          | `$username-abdan-prov-postgres`          |
+| Engine type                    | MySQL                                 | PostgreSQL                               |
+| Server name                    | *Endpoint* de `$username-abdan-mysql` | *Endpoint* de `$username-abdan-postgres` |
+| Port                           | 3306                                  | 5432                                     |
+| Database name                  | —                                     | `ud5`                                    |
+| Secure Socket Layer (SSL) mode | `require`                             | `require`                                |
 
 Con `require`, la conexión va cifrada con TLS, pero no se comprueba el certificado del servidor. En los proyectos de conversión entre motores distintos, la consola no ofrece un modo más restrictivo. Los *endpoints* de la tarea de DMS (paso 16) sí usarán `verify-full`.
 
@@ -490,26 +492,26 @@ En **DMS > Convert or migrate to managed > Migration projects > Create migration
 
 **Configuration:**
 
-| Parámetro             | Valor                         |
-| --------------------- | ----------------------------- |
-| Name                  | `$username-abdan-sc-proyecto` |
-| Project purpose       | **Schema conversion**         |
-| Instance profile      | `$username-abdan-sc-perfil`   |
+| Parámetro        | Valor                         |
+| ---------------- | ----------------------------- |
+| Name             | `$username-abdan-sc-proyecto` |
+| Project purpose  | **Schema conversion**         |
+| Instance profile | `$username-abdan-sc-perfil`   |
 
 **Data providers:**
 
-| Parámetro             | Origen                                           | Destino                                                                         |
-| --------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------- |
-| Source / Target       | `$username-abdan-prov-mysql` (**Browse**)        | `$username-abdan-prov-postgres` (**Browse**)                                    |
-| Secret                | `$username-abdan-sc-origen`                      | `$username-abdan-sc-destino`                                                    |
-| IAM role for secret   | **Use an existing IAM role**: `$username-abdan-ud5-2-sc` | Marque **Use the same IAM role for the target data provider**           |
+| Parámetro           | Origen                                                   | Destino                                                       |
+| ------------------- | -------------------------------------------------------- | ------------------------------------------------------------- |
+| Source / Target     | `$username-abdan-prov-mysql` (**Browse**)                | `$username-abdan-prov-postgres` (**Browse**)                  |
+| Secret              | `$username-abdan-sc-origen`                              | `$username-abdan-sc-destino`                                  |
+| IAM role for secret | **Use an existing IAM role**: `$username-abdan-ud5-2-sc` | Marque **Use the same IAM role for the target data provider** |
 
 **S3 bucket access settings:**
 
-| Parámetro               | Valor                                                             |
-| ----------------------- | ----------------------------------------------------------------- |
-| Amazon S3 bucket        | **Use an existing S3 bucket**: `s3://$username-abdan-migracion-<id-cuenta>-eu-south-2-an/sc` |
-| IAM role for S3 bucket  | **Use an existing IAM role**: `$username-abdan-ud5-2-sc`          |
+| Parámetro              | Valor                                                                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Amazon S3 bucket       | **Use an existing S3 bucket**: `s3://$username-abdan-migracion-<id-cuenta>-eu-south-2-an/sc` Fíjate en que elegimos el destino `/sc` dentro del bucket. |
+| IAM role for S3 bucket | **Use an existing IAM role**: `$username-abdan-ud5-2-sc`                                                                                                |
 
 No elija las opciones **Create and use a new IAM role** ni **Create and use a new S3 bucket**: crearían recursos con nombres que no siguen la convención de la práctica y con permisos más amplios que los necesarios. El rol `$username-abdan-ud5-2-sc` ya tiene los permisos exactos para los dos secretos y para el prefijo `sc/` del *bucket*.
 
@@ -735,14 +737,14 @@ aws s3 cp evidencias/ s3://$BUCKET/evidencias/ --recursive
 
 Marque cada control únicamente cuando disponga de la evidencia indicada.
 
-| Control                                                                     | Evidencia exigida                                                                                         | Paso           | Comprobado |
-| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |:--------------:|:----------:|
+| Control                                                                     | Evidencia exigida                                                                                                              | Paso           | Comprobado |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |:--------------:|:----------:|
 | Los datos viajan cifrados con TLS.                                          | Proveedores de datos en `require`, *endpoints* en `verify-full`, conexión sin TLS rechazada y consultas de sesiones TLS de DMS | 10, 12, 16, 18 | ☐          |
-| Los datos están cifrados en reposo.                                         | Las dos instancias con **Encryption: Enabled** y el *bucket* con SSE-S3                                   | 3, 5, 6        | ☐          |
-| Los roles y usuarios tienen solo los permisos necesarios.                   | Políticas de los roles `$username-abdan-ud5-2-*` y privilegios de `dms_user`, `sc_user` y `dms_target`    | 1, 9, 10, 15   | ☐          |
-| Los recursos no están expuestos a Internet.                                 | **Public access: No** en RDS y DMS, e instancia de administración sin IP pública                          | 5, 6, 7, 8     | ☐          |
-| Los registros de la migración se envían a CloudWatch.                       | Grupo de registros de la tarea con la carga y el CDC                                                      | 18             | ☐          |
-| La integridad final se ha verificado con recuentos y sumas de comprobación. | Tablas en **Validated**, cero fallos y `diff` sin diferencias                                             | 18, 20, 21     | ☐          |
+| Los datos están cifrados en reposo.                                         | Las dos instancias con **Encryption: Enabled** y el *bucket* con SSE-S3                                                        | 3, 5, 6        | ☐          |
+| Los roles y usuarios tienen solo los permisos necesarios.                   | Políticas de los roles `$username-abdan-ud5-2-*` y privilegios de `dms_user`, `sc_user` y `dms_target`                         | 1, 9, 10, 15   | ☐          |
+| Los recursos no están expuestos a Internet.                                 | **Public access: No** en RDS y DMS, e instancia de administración sin IP pública                                               | 5, 6, 7, 8     | ☐          |
+| Los registros de la migración se envían a CloudWatch.                       | Grupo de registros de la tarea con la carga y el CDC                                                                           | 18             | ☐          |
+| La integridad final se ha verificado con recuentos y sumas de comprobación. | Tablas en **Validated**, cero fallos y `diff` sin diferencias                                                                  | 18, 20, 21     | ☐          |
 
 ## 7. Resolución de problemas
 
