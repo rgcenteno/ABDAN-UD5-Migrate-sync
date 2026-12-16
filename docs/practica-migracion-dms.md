@@ -837,10 +837,30 @@ En **Table statistics** deben figurar los cambios: `log` (1 inserción y 1 elimi
 
 ### Paso 20. Realizar la conmutación
 
-En un sistema real, la aplicación permanecería detenida desde el inicio de este paso.
+La **conmutación** (*cutover*) es el momento en que el destino pasa a ser la base de datos de trabajo. En un sistema real, en este punto se detiene la aplicación, o se pone en modo de solo lectura, para que deje de escribir en el origen. Después se comprueba que el destino ha recibido todos los cambios, se detiene la tarea y se apunta la aplicación al nuevo servidor. Si la tarea se detuviera mientras alguien sigue escribiendo, esos últimos cambios se perderían.
 
-1. Confirme que no se producen escrituras en el origen y que todas las tablas continúan en **Validated**.
-2. Detenga la tarea con **Actions > Stop**.
+En la práctica nadie más escribe en su MySQL, pero haga igualmente las comprobaciones, porque son las mismas que en una migración real.
+
+#### Comprobar que el origen ya no recibe escrituras
+
+**En la consola de DMS.** En la pestaña **Table statistics** de la tarea:
+
+- **Contadores de cambios quietos.** Pulse el botón de actualizar, espere un minuto y vuelva a pulsarlo. Las columnas **Inserts**, **Updates** y **Deletes** deben conservar los valores que dejó el paso 19.
+- **Validación terminada.** En **Summary**, *Data validation* debe indicar **9 Validated** y 0 en **Pending records**, **Mismatched records** y **Validation error**.
+
+**En la pestaña Monitoring de la tarea.** Las métricas **CDCLatencySource** y **CDCLatencyTarget** indican cuántos segundos va el destino por detrás del origen. Deben estar en 0 o muy cerca: el destino ya tiene todos los cambios.
+
+**En el origen.** Desde `$username-abdan-admin`, consulte quién está conectado a MySQL:
+
+```bash
+my -e "SHOW PROCESSLIST;"
+```
+
+Solo deben aparecer su propia sesión (`admin`), las conexiones de `dms_user` y los procesos internos de RDS (`rdsadmin`, `event_scheduler`). Cualquier otro usuario con consultas activas significaría que todavía hay alguien escribiendo.
+
+#### Detener la tarea
+
+Cuando las tres comprobaciones cuadren, detenga la tarea con **Actions > Stop**. Desde ese momento los cambios del origen ya no se replican.
 
 Consulte los posibles fallos de validación, cuyo resultado debe ser cero:
 
