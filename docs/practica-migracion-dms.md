@@ -267,10 +267,10 @@ Las instancias de RDS y la de replicación tardan entre 10 y 15 minutos en estar
 
 En **RDS > Parameter groups**, cree `$username-abdan-mysql84-params`, con motor **MySQL Community**, familia `mysql8.4` y DB Parameter Group. Edite el grupo y establezca:
 
-| Parámetro                  | Valor  | Finalidad                     |
-| -------------------------- | ------ | ----------------------------- |
-| `binlog_format`            | `ROW`  | Captura de cambios por DMS    |
-| `binlog_row_image`         | `full` | Imagen completa de cada fila  |
+| Parámetro                  | Valor  | Finalidad                                                                    |
+| -------------------------- | ------ | ---------------------------------------------------------------------------- |
+| `binlog_format`            | `ROW`  | Captura de cambios por DMS                                                   |
+| `binlog_row_image`         | `full` | Imagen completa de cada fila                                                 |
 | `require_secure_transport` | `0`    | Admite conexiones sin TLS, que solo necesita DMS Schema Conversion (paso 12) |
 
 > DMS Schema Conversion no puede conectarse a MySQL con TLS (véase el paso 12). Por eso el servidor no exige TLS a todas las conexiones, sino a cada usuario: `dms_user` se crea con `REQUIRE SSL` en el paso 9.
@@ -533,11 +533,11 @@ Abra el proyecto `$username-abdan-sc-proyecto` y, en la pestaña **Schema conver
 
 La pantalla tiene tres zonas:
 
-| Zona | Contenido |
-| --- | --- |
-| **Source schema: MySQL** (izquierda) | Árbol del origen. El primer nivel bajo **Servers** no lleva el nombre del proveedor de datos (`$username-abdan-prov-mysql`), sino el *endpoint* de la instancia, `$username-abdan-mysql.<…>.eu-south-2.rds.amazonaws.com`. |
-| Panel central | Arriba, **Source SQL** y **Target SQL** muestran el código del objeto seleccionado en el origen y en el destino. Abajo, **Summary** y **Action items** muestran el resultado de la evaluación o de la conversión. La flecha **⌄** de la parte superior pliega y despliega los paneles de código. |
-| **Target schema: PostgreSQL** (derecha) | Árbol del destino, con el *endpoint* de `$username-abdan-postgres`. Muestra el esquema convertido, que de momento **solo existe dentro del proyecto**, no en la base de datos. |
+| Zona                                    | Contenido                                                                                                                                                                                                                                                                                        |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Source schema: MySQL** (izquierda)    | Árbol del origen. El primer nivel bajo **Servers** no lleva el nombre del proveedor de datos (`$username-abdan-prov-mysql`), sino el *endpoint* de la instancia, `$username-abdan-mysql.<…>.eu-south-2.rds.amazonaws.com`.                                                                       |
+| Panel central                           | Arriba, **Source SQL** y **Target SQL** muestran el código del objeto seleccionado en el origen y en el destino. Abajo, **Summary** y **Action items** muestran el resultado de la evaluación o de la conversión. La flecha **⌄** de la parte superior pliega y despliega los paneles de código. |
+| **Target schema: PostgreSQL** (derecha) | Árbol del destino, con el *endpoint* de `$username-abdan-postgres`. Muestra el esquema convertido, que de momento **solo existe dentro del proyecto**, no en la base de datos.                                                                                                                   |
 
 En los árboles hay dos formas de actuar sobre un objeto, y no son equivalentes:
 
@@ -561,10 +561,10 @@ En los árboles hay dos formas de actuar sobre un objeto, y no son equivalentes:
 
 La conversión tiene dos fases, que conviene no confundir:
 
-| Acción | Resultado |
-| --- | --- |
-| **Convert** | Genera el esquema de PostgreSQL **dentro del proyecto**. Aparece en el árbol del destino, pero todavía no existe en `$username-abdan-postgres`. |
-| **Apply changes** | Ejecuta el código convertido en `$username-abdan-postgres` y crea realmente el esquema `ud5` y sus tablas. |
+| Acción            | Resultado                                                                                                                                       |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Convert**       | Genera el esquema de PostgreSQL **dentro del proyecto**. Aparece en el árbol del destino, pero todavía no existe en `$username-abdan-postgres`. |
+| **Apply changes** | Ejecuta el código convertido en `$username-abdan-postgres` y crea realmente el esquema `ud5` y sus tablas.                                      |
 
 #### Convertir
 
@@ -616,14 +616,14 @@ pg -c "\d ud5.trabajadores"
 
 El esquema aplicado incluye las **claves ajenas** del modelo. Una clave ajena es una regla que la base de datos comprueba en cada inserción: el valor de una columna debe existir en otra tabla. En `ud5` hay seis:
 
-| Tabla             | Columna        | Debe existir en                     |
-| ----------------- | -------------- | ----------------------------------- |
-| `producto`        | `proveedor`    | `proveedor.cif`                     |
-| `producto`        | `id_categoria` | `categoria.id_categoria`            |
+| Tabla             | Columna        | Debe existir en                           |
+| ----------------- | -------------- | ----------------------------------------- |
+| `producto`        | `proveedor`    | `proveedor.cif`                           |
+| `producto`        | `id_categoria` | `categoria.id_categoria`                  |
 | `categoria`       | `id_padre`     | `categoria.id_categoria` (la misma tabla) |
-| `proveedor`       | `id_country`   | `aux_countries.id`                  |
-| `trabajadores`    | `id_rol`       | `aux_rol_trabajador.id_rol`         |
-| `usuario_sistema` | `id_rol`       | `aux_rol.id_rol`                    |
+| `proveedor`       | `id_country`   | `aux_countries.id`                        |
+| `trabajadores`    | `id_rol`       | `aux_rol_trabajador.id_rol`               |
+| `usuario_sistema` | `id_rol`       | `aux_rol.id_rol`                          |
 
 Por ejemplo, PostgreSQL no admite un producto cuyo proveedor `B12345678` no exista todavía en la tabla `proveedor`: rechaza la fila con el error `violates foreign key constraint`. Esta comprobación protege los datos en el uso normal de la base de datos, pero estorba durante la carga:
 
@@ -659,7 +659,7 @@ El resultado debe listar las 6 claves ajenas guardadas en `migracion.fk_pendient
 
 ### Paso 16. Crear los endpoints
 
-Compruebe que `$username-abdan-dms-ri` está en estado **Available**. Cree dos *endpoints* en **DMS > Endpoints**:
+Compruebe que el grupo de subredes DMS `$username-abdan-dms-ri` está en estado **Available** (Completar). Cree dos *endpoints* en **DMS > Endpoints**:
 
 | Parámetro                      | Origen                                | Destino                                  |
 | ------------------------------ | ------------------------------------- | ---------------------------------------- |
@@ -821,31 +821,31 @@ aws s3 cp evidencias/ s3://$BUCKET/evidencias/ --recursive
 
 Marque cada control únicamente cuando disponga de la evidencia indicada.
 
-| Control                                                                     | Evidencia exigida                                                                                                              | Paso           | Comprobado |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |:--------------:|:----------:|
+| Control                                                                     | Evidencia exigida                                                                                                                                                                                              | Paso           | Comprobado |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |:--------------:|:----------:|
 | Los datos viajan cifrados con TLS.                                          | *Endpoints* en `verify-full`, `dms_user` con `REQUIRE SSL`, conexión sin TLS rechazada en PostgreSQL y consultas de sesiones TLS de DMS (el proveedor de MySQL va sin TLS por limitación de Schema Conversion) | 10, 12, 16, 18 | ☐          |
-| Los datos están cifrados en reposo.                                         | Las dos instancias con **Encryption: Enabled** y el *bucket* con SSE-S3                                                        | 3, 5, 6        | ☐          |
-| Los roles y usuarios tienen solo los permisos necesarios.                   | Políticas de los roles `$username-abdan-ud5-2-*` y privilegios de `dms_user`, `sc_user` y `dms_target`                         | 1, 9, 10, 15   | ☐          |
-| Los recursos no están expuestos a Internet.                                 | **Public access: No** en RDS y DMS, e instancia de administración sin IP pública                                               | 5, 6, 7, 8     | ☐          |
-| Los registros de la migración se envían a CloudWatch.                       | Grupo de registros de la tarea con la carga y el CDC                                                                           | 18             | ☐          |
-| La integridad final se ha verificado con recuentos y sumas de comprobación. | Tablas en **Validated**, cero fallos y `diff` sin diferencias                                                                  | 18, 20, 21     | ☐          |
+| Los datos están cifrados en reposo.                                         | Las dos instancias con **Encryption: Enabled** y el *bucket* con SSE-S3                                                                                                                                        | 3, 5, 6        | ☐          |
+| Los roles y usuarios tienen solo los permisos necesarios.                   | Políticas de los roles `$username-abdan-ud5-2-*` y privilegios de `dms_user`, `sc_user` y `dms_target`                                                                                                         | 1, 9, 10, 15   | ☐          |
+| Los recursos no están expuestos a Internet.                                 | **Public access: No** en RDS y DMS, e instancia de administración sin IP pública                                                                                                                               | 5, 6, 7, 8     | ☐          |
+| Los registros de la migración se envían a CloudWatch.                       | Grupo de registros de la tarea con la carga y el CDC                                                                                                                                                           | 18             | ☐          |
+| La integridad final se ha verificado con recuentos y sumas de comprobación. | Tablas en **Validated**, cero fallos y `diff` sin diferencias                                                                                                                                                  | 18, 20, 21     | ☐          |
 
 ## 7. Resolución de problemas
 
-| Síntoma                                          | Causa probable                                | Actuación                                                                                                                                                                                                                                                                                          |
-| ------------------------------------------------ | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No se conecta Session Manager                    | Sin salida a Internet o sin permisos          | Compruebe que la instancia está en `PrivateSubnet` y que usa el perfil `$username-abdan-ud5-2-admin`.                                                                                                                                                                                              |
-| **Launch schema conversion** o **Assess** fallan | Red, secreto o rol del proyecto               | Revise que `$username-abdan-mysql-sg` y `$username-abdan-postgres-sg` admiten `$username-abdan-dms-sg`, el nombre de los secretos y la política del rol `$username-abdan-ud5-2-sc`. Consulte el grupo de registros `dms-tasks-sct*` en CloudWatch.                                                 |
-| No se aplica una regla de transformación         | Patrón o nombre de columna incorrecto         | Compruebe el nombre exacto en el panel del origen, modifique el proyecto y repita **Convert**.                                                                                                                                                                                                     |
-| El esquema `ud5` no existe en PostgreSQL tras convertir | **Convert** solo genera el esquema en el proyecto | Seleccione `ud5` en el panel del destino y ejecute **Actions > Apply changes** (paso 15). |
-| **Actions** aparece desactivado | Ningún objeto seleccionado | Haga clic sobre el nombre del objeto, no solo en su casilla. |
-| `dnf` agota el tiempo de espera                  | Sin ruta al NAT Gateway                       | Compruebe que la subred usa la tabla `vpc-abdan-private-rt`.                                                                                                                                                                                                                                       |
-| Falla la prueba de conexión por tiempo de espera | Grupo de seguridad                            | Compruebe las entradas desde `$username-abdan-dms-sg`.                                                                                                                                                                                                                                             |
-| Error de certificado                             | Certificado o nombre de servidor incorrecto   | Use `$username-abdan-rds-ca` y el *endpoint* exacto de la consola.                                                                                                                                                                                                                                 |
-| Error de autenticación de MySQL                  | Complemento de autenticación                  | En MySQL 8.4, `mysql_native_password` está desactivado por defecto. Ponga el parámetro `mysql_native_password` a `ON` en `$username-abdan-mysql84-params`, reinicie la instancia, ejecute `ALTER USER 'dms_user'@'10.0.%' IDENTIFIED WITH mysql_native_password BY '<clave>';` y repita la prueba. |
-| Tabla en **Table error**                         | Tabla no creada o columna distinta            | Revise el registro de la tarea, la regla de minúsculas de la tarea y el esquema aplicado en el paso 15.                                                                                                                                                                                            |
-| Tabla en error por clave ajena                   | No se ejecutó `02-destino-preparar-carga.sql` | Detenga la tarea, ejecute el script y use **Restart** en la tarea.                                                                                                                                                                                                                                 |
-| Falla el CDC por el registro binario             | Parámetros no aplicados o copias desactivadas | Revise los pasos 4 y 5, reinicie `$username-abdan-mysql` y compruebe la retención.                                                                                                                                                                                                                 |
+| Síntoma                                                 | Causa probable                                    | Actuación                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No se conecta Session Manager                           | Sin salida a Internet o sin permisos              | Compruebe que la instancia está en `PrivateSubnet` y que usa el perfil `$username-abdan-ud5-2-admin`.                                                                                                                                                                                              |
+| **Launch schema conversion** o **Assess** fallan        | Red, secreto o rol del proyecto                   | Revise que `$username-abdan-mysql-sg` y `$username-abdan-postgres-sg` admiten `$username-abdan-dms-sg`, el nombre de los secretos y la política del rol `$username-abdan-ud5-2-sc`. Consulte el grupo de registros `dms-tasks-sct*` en CloudWatch.                                                 |
+| No se aplica una regla de transformación                | Patrón o nombre de columna incorrecto             | Compruebe el nombre exacto en el panel del origen, modifique el proyecto y repita **Convert**.                                                                                                                                                                                                     |
+| El esquema `ud5` no existe en PostgreSQL tras convertir | **Convert** solo genera el esquema en el proyecto | Seleccione `ud5` en el panel del destino y ejecute **Actions > Apply changes** (paso 15).                                                                                                                                                                                                          |
+| **Actions** aparece desactivado                         | Ningún objeto seleccionado                        | Haga clic sobre el nombre del objeto, no solo en su casilla.                                                                                                                                                                                                                                       |
+| `dnf` agota el tiempo de espera                         | Sin ruta al NAT Gateway                           | Compruebe que la subred usa la tabla `vpc-abdan-private-rt`.                                                                                                                                                                                                                                       |
+| Falla la prueba de conexión por tiempo de espera        | Grupo de seguridad                                | Compruebe las entradas desde `$username-abdan-dms-sg`.                                                                                                                                                                                                                                             |
+| Error de certificado                                    | Certificado o nombre de servidor incorrecto       | Use `$username-abdan-rds-ca` y el *endpoint* exacto de la consola.                                                                                                                                                                                                                                 |
+| Error de autenticación de MySQL                         | Complemento de autenticación                      | En MySQL 8.4, `mysql_native_password` está desactivado por defecto. Ponga el parámetro `mysql_native_password` a `ON` en `$username-abdan-mysql84-params`, reinicie la instancia, ejecute `ALTER USER 'dms_user'@'10.0.%' IDENTIFIED WITH mysql_native_password BY '<clave>';` y repita la prueba. |
+| Tabla en **Table error**                                | Tabla no creada o columna distinta                | Revise el registro de la tarea, la regla de minúsculas de la tarea y el esquema aplicado en el paso 15.                                                                                                                                                                                            |
+| Tabla en error por clave ajena                          | No se ejecutó `02-destino-preparar-carga.sql`     | Detenga la tarea, ejecute el script y use **Restart** en la tarea.                                                                                                                                                                                                                                 |
+| Falla el CDC por el registro binario                    | Parámetros no aplicados o copias desactivadas     | Revise los pasos 4 y 5, reinicie `$username-abdan-mysql` y compruebe la retención.                                                                                                                                                                                                                 |
 
 ## 8. Limpieza de recursos
 
@@ -867,12 +867,12 @@ Entregue una memoria en PDF con:
 1. La lista de comprobación completada y las capturas exigidas, sin contraseñas ni valores secretos.
 2. El informe de evaluación de DMS Schema Conversion, el código convertido (`evidencias/sc/`) y los archivos `final-mysql.tsv` y `final-postgres.tsv`.
 3. La respuesta razonada a estas cuestiones:
-    - ¿Qué elementos de acción mostró el informe de evaluación? Para cada regla de transformación, indique qué tipo habría generado la conversión sin ella y qué consecuencia habría tenido en la validación o en las consultas.
-    - ¿Por qué se retiran las claves ajenas antes de la carga y se restablecen después de detener la tarea?
-    - ¿Por qué la tarea de DMS necesita su propia regla de minúsculas, si ya la aplicó DMS Schema Conversion?
-    - El proveedor de datos de MySQL se conecta sin TLS. ¿Por qué no se ha podido evitar y qué medidas limitan el riesgo? ¿Por qué esa limitación no afecta a la confidencialidad de las filas migradas?
-    - El secreto de destino usa el usuario maestro `adminud5`. ¿Por qué lo exige DMS Schema Conversion y qué medidas compensan ese privilegio elevado?
-    - En esta práctica no se ha configurado ninguna notificación de errores. Describa qué servicios usaría para recibir un correo si la tarea fallase, con ayuda del apartado [Eventos y notificaciones](07-seguridad-monitorizacion-auditoria.md#62-eventos-y-notificaciones).
+   - ¿Qué elementos de acción mostró el informe de evaluación? Para cada regla de transformación, indique qué tipo habría generado la conversión sin ella y qué consecuencia habría tenido en la validación o en las consultas.
+   - ¿Por qué se retiran las claves ajenas antes de la carga y se restablecen después de detener la tarea?
+   - ¿Por qué la tarea de DMS necesita su propia regla de minúsculas, si ya la aplicó DMS Schema Conversion?
+   - El proveedor de datos de MySQL se conecta sin TLS. ¿Por qué no se ha podido evitar y qué medidas limitan el riesgo? ¿Por qué esa limitación no afecta a la confidencialidad de las filas migradas?
+   - El secreto de destino usa el usuario maestro `adminud5`. ¿Por qué lo exige DMS Schema Conversion y qué medidas compensan ese privilegio elevado?
+   - En esta práctica no se ha configurado ninguna notificación de errores. Describa qué servicios usaría para recibir un correo si la tarea fallase, con ayuda del apartado [Eventos y notificaciones](07-seguridad-monitorizacion-auditoria.md#62-eventos-y-notificaciones).
 
 ## Referencias
 
