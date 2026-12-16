@@ -748,22 +748,41 @@ Pulse **Create task**. Cuando la tarea esté en estado **Ready**, iníciela con 
 
 ### Paso 18. Supervisar la carga
 
-1. Abra la tarea y consulte **Table statistics**. Espere a que cada tabla indique **Table completed** y **Validated**.
-2. Compruebe que la columna **Full load rows** coincide con el apartado 4 y que la tarea pasa a **Load complete, replication ongoing**.
-3. En **CloudWatch > Log groups**, abra `dms-tasks-$username-abdan-dms-ri` y localice en la secuencia `dms-task-*` el inicio de la carga completa y el paso al CDC.
-4. Verifique que las conexiones de DMS usan TLS:
+Abra la tarea en **DMS > Migrate or replicate > Tasks** y compruebe:
+
+1. **Task status**, en el resumen de la tarea, pasa a **Load complete, replication ongoing**: la carga completa ha terminado y la tarea sigue replicando los cambios (CDC).
+2. En la pestaña **Table statistics**, despliegue **Summary**. Debe indicar **9 Table completed** en *Data migration* y **9 Validated** en *Data validation*, con 0 en *Table error*, *Mismatched records* y *Validation error*. La validación termina unos minutos después de la carga.
+3. La tabla **Table statistics** tiene muchas columnas; desplácela horizontalmente. **Total rows** y **Full load rows** deben coincidir con el apartado 4. Las columnas de cambios (*Inserts*, *Deletes*, *Updates*…) estarán a 0 hasta el paso 19.
+
+| Tabla                | Full load rows |
+| -------------------- | -------------: |
+| `aux_countries`      | 246            |
+| `aux_rol`            | 3              |
+| `aux_rol_trabajador` | 6              |
+| `categoria`          | 15             |
+| `log`                | 3              |
+| `producto`           | 1.023          |
+| `proveedor`          | 101            |
+| `trabajadores`       | 742            |
+| `usuario_sistema`    | 3              |
+
+En **CloudWatch > Log groups**, abra `dms-tasks-$username-abdan-dms-ri` y su única secuencia, `dms-task-<identificador>`. Localice el inicio de la carga completa y el paso al CDC. En la misma lista verá otro grupo, `dms-tasks-sct-<identificador>`, con los registros de DMS Schema Conversion.
+
+Por último, verifique que las conexiones de la tarea usan TLS. En PostgreSQL se consultan las sesiones abiertas por `dms_target`:
 
 ```bash
 pg -c "SELECT a.usename, s.ssl, s.version, s.cipher
        FROM pg_stat_ssl s JOIN pg_stat_activity a USING (pid)
        WHERE a.usename = 'dms_target';"
-
-my -e "SELECT t.processlist_user, s.variable_value AS tls
-       FROM performance_schema.status_by_thread s
-       JOIN performance_schema.threads t USING (thread_id)
-       WHERE s.variable_name = 'Ssl_version'
-         AND t.processlist_user = 'dms_user';"
 ```
+
+Debe aparecer al menos una sesión con `ssl = t`. En MySQL, la garantía la da la propia cuenta: `dms_user` se creó con `REQUIRE SSL`, de modo que el servidor rechaza cualquier conexión suya sin TLS. Compruébelo:
+
+```bash
+my -e "SELECT user, host, ssl_type FROM mysql.user WHERE user IN ('dms_user', 'sc_user');"
+```
+
+`dms_user` debe mostrar `ssl_type = ANY` (TLS obligatorio) y `sc_user`, un valor vacío, por la limitación de DMS Schema Conversion explicada en el paso 12.
 
 ### Paso 19. Probar la replicación
 
