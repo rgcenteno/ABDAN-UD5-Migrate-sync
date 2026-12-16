@@ -342,6 +342,11 @@ No hace falta un grupo de parámetros propio: en RDS for PostgreSQL 17, el grupo
 | Public accessible        | Desactivado                                 |
 | VPC security group       | `$username-abdan-dms-sg`                    |
 
+!!! warning "Grupo de seguridad de la instancia de replicación"
+    El campo **VPC security group** está en una sección plegada del asistente (**Advanced settings** o **Connectivity and security**). Si no se despliega, la instancia se crea con el grupo `default`, y en el paso 16 la prueba de conexión fallará por tiempo de espera. Compruebe el grupo en el detalle de la instancia; si es `default`, cámbielo con **Modify**, marcando **Apply changes immediately**.
+
+    Los *endpoints* no tienen grupo de seguridad propio: la prueba de conexión y la tarea se ejecutan desde la instancia de replicación, con su grupo.
+
 **Certificado.** En **DMS > Certificates > Import certificate**, importe `eu-south-2-bundle.pem` desde su equipo con el identificador `$username-abdan-rds-ca`. Lo usarán los *endpoints* de la tarea (paso 16) para validar el certificado de las bases de datos.
 
 ### Paso 8. Crear la instancia de administración
@@ -659,7 +664,7 @@ El resultado debe listar las 6 claves ajenas guardadas en `migracion.fk_pendient
 
 ### Paso 16. Crear los endpoints
 
-Compruebe que el grupo de subredes DMS `$username-abdan-dms-ri` está en estado **Available** (Completar). Cree dos *endpoints* en **DMS > Endpoints**:
+Compruebe que la instancia de replicación `$username-abdan-dms-ri` está en estado **Available**. Cree dos *endpoints* en **DMS > Endpoints**:
 
 | Parámetro                      | Origen                                | Destino                                  |
 | ------------------------------ | ------------------------------------- | ---------------------------------------- |
@@ -678,35 +683,53 @@ Antes de guardar cada *endpoint*, ejecute **Test endpoint connection** con `$use
 
 ### Paso 17. Crear e iniciar la tarea
 
-En **DMS > Database migration tasks > Create task**, cree `$username-abdan-migracion` con la instancia y los *endpoints* anteriores y estos valores:
+En **DMS > Migrate or replicate > Tasks > Create task**, complete el formulario por secciones.
 
-| Parámetro                           | Valor                                               |
-| ----------------------------------- | --------------------------------------------------- |
-| Migration type                      | Migrate existing data and replicate ongoing changes |
-| Target table preparation mode       | Do nothing                                          |
-| Stop task after full load completes | Don't stop                                          |
-| LOB column settings                 | Limited LOB mode, 32 KB                             |
-| Data validation                     | Turn on                                             |
-| Task logs / CloudWatch logs         | Turn on                                             |
-| Premigration assessment             | Desactivado                                         |
-| Start migration task                | Manually later                                      |
+**Task configuration:**
 
-En **Table mappings**, utilice el editor JSON. La regla de minúsculas es necesaria porque la tarea de DMS no conoce las reglas del proyecto de conversión: sin ella buscaría en el destino la columna `salarioBruto`.
+| Parámetro                  | Valor                              |
+| -------------------------- | ---------------------------------- |
+| Task identifier            | `$username-abdan-migracion`        |
+| Descriptive ARN            | Vacío                              |
+| Source database endpoint   | `$username-abdan-origen-mysql`     |
+| Target database endpoint   | `$username-abdan-destino-postgres` |
+| Task mode                  | Provisioned                        |
+| Provisioned instance       | `$username-abdan-dms-ri`           |
+| Task type                  | **Migrate and replicate** (carga completa y CDC) |
 
-```json
---8<-- "docs/scripts/mapeo-tablas.json"
-```
+**Settings** (con **Editing mode: Wizard**):
 
-En la configuración de la tarea, cambie al **JSON editor** y compruebe que `ValidationSettings` contiene estos valores:
+| Parámetro                        | Valor                                        |
+| -------------------------------- | -------------------------------------------- |
+| Target table preparation mode    | **Do nothing**                               |
+| Include LOB columns in replication | Limited LOB mode                           |
+| Maximum LOB size (KB)            | 32                                           |
+| Data validation                  | **Validation with data migration**           |
+| Task logs                        | Marque **Turn on CloudWatch logs**           |
+
+!!! danger "Modo de preparación de la tabla de destino"
+    La opción que propone la consola es **Drop tables on target**, que borraría las tablas creadas por DMS Schema Conversion y las volvería a crear sin claves ajenas, sin índices secundarios y con los tipos que elija DMS. Elija siempre **Do nothing**: las tablas ya existen y solo hay que cargar los datos.
+
+Antes de pasar a la sección siguiente, cambie **Editing mode** de **Settings** a **JSON editor**. El editor muestra la configuración completa de la tarea, con los valores elegidos en el asistente. Localice `ValidationSettings` y compruebe que contiene estos valores, modificando el segundo si es necesario:
 
 ```json
 "EnableValidation": true,
 "HandleCollationDiff": true
 ```
 
-> `HandleCollationDiff` es necesario porque tres tablas tienen claves primarias `VARCHAR`. MySQL y PostgreSQL pueden ordenarlas de manera distinta, lo que causaría falsos positivos en la validación.
+> `HandleCollationDiff` es necesario porque tres tablas tienen claves primarias `VARCHAR`. MySQL y PostgreSQL pueden ordenarlas de manera distinta, lo que causaría falsos positivos en la validación. Si el editor no conserva los valores del asistente, cree la tarea con el asistente y añada `HandleCollationDiff` después, con **Modify** sobre la tarea detenida.
 
-Cree la tarea e iníciela con **Actions > Restart/Resume**.
+**Table mappings:** elija **Editing mode: JSON editor** y pegue el contenido de `mapeo-tablas.json`. La regla de minúsculas es necesaria porque la tarea de DMS no conoce las reglas del proyecto de conversión: sin ella buscaría en el destino la columna `salarioBruto`.
+
+```json
+--8<-- "docs/scripts/mapeo-tablas.json"
+```
+
+**Premigration assessment:** desmarque **Turn on premigration assessment**. La casilla se activa al elegir la instancia y los *endpoints*.
+
+**Migration task startup configuration:** elija **Manually later**, para revisar la tarea antes de iniciarla.
+
+Pulse **Create task**. Cuando la tarea esté en estado **Ready**, iníciela con **Actions > Restart/Resume** (o **Start**, según la versión de la consola).
 
 ### Paso 18. Supervisar la carga
 
@@ -840,7 +863,7 @@ Marque cada control únicamente cuando disponga de la evidencia indicada.
 | El esquema `ud5` no existe en PostgreSQL tras convertir | **Convert** solo genera el esquema en el proyecto | Seleccione `ud5` en el panel del destino y ejecute **Actions > Apply changes** (paso 15).                                                                                                                                                                                                          |
 | **Actions** aparece desactivado                         | Ningún objeto seleccionado                        | Haga clic sobre el nombre del objeto, no solo en su casilla.                                                                                                                                                                                                                                       |
 | `dnf` agota el tiempo de espera                         | Sin ruta al NAT Gateway                           | Compruebe que la subred usa la tabla `vpc-abdan-private-rt`.                                                                                                                                                                                                                                       |
-| Falla la prueba de conexión por tiempo de espera        | Grupo de seguridad                                | Compruebe las entradas desde `$username-abdan-dms-sg`.                                                                                                                                                                                                                                             |
+| Falla la prueba de conexión por tiempo de espera (`i/o timeout`) | Grupo de seguridad | Compruebe que `$username-abdan-dms-ri` usa `$username-abdan-dms-sg` y no `default` (paso 7), y que los grupos de las bases de datos admiten ese grupo. |
 | Error de certificado                                    | Certificado o nombre de servidor incorrecto       | Use `$username-abdan-rds-ca` y el *endpoint* exacto de la consola.                                                                                                                                                                                                                                 |
 | Error de autenticación de MySQL                         | Complemento de autenticación                      | En MySQL 8.4, `mysql_native_password` está desactivado por defecto. Ponga el parámetro `mysql_native_password` a `ON` en `$username-abdan-mysql84-params`, reinicie la instancia, ejecute `ALTER USER 'dms_user'@'10.0.%' IDENTIFIED WITH mysql_native_password BY '<clave>';` y repita la prueba. |
 | Tabla en **Table error**                                | Tabla no creada o columna distinta                | Revise el registro de la tarea, la regla de minúsculas de la tarea y el esquema aplicado en el paso 15.                                                                                                                                                                                            |
@@ -867,12 +890,12 @@ Entregue una memoria en PDF con:
 1. La lista de comprobación completada y las capturas exigidas, sin contraseñas ni valores secretos.
 2. El informe de evaluación de DMS Schema Conversion, el código convertido (`evidencias/sc/`) y los archivos `final-mysql.tsv` y `final-postgres.tsv`.
 3. La respuesta razonada a estas cuestiones:
-   - ¿Qué elementos de acción mostró el informe de evaluación? Para cada regla de transformación, indique qué tipo habría generado la conversión sin ella y qué consecuencia habría tenido en la validación o en las consultas.
-   - ¿Por qué se retiran las claves ajenas antes de la carga y se restablecen después de detener la tarea?
-   - ¿Por qué la tarea de DMS necesita su propia regla de minúsculas, si ya la aplicó DMS Schema Conversion?
-   - El proveedor de datos de MySQL se conecta sin TLS. ¿Por qué no se ha podido evitar y qué medidas limitan el riesgo? ¿Por qué esa limitación no afecta a la confidencialidad de las filas migradas?
-   - El secreto de destino usa el usuario maestro `adminud5`. ¿Por qué lo exige DMS Schema Conversion y qué medidas compensan ese privilegio elevado?
-   - En esta práctica no se ha configurado ninguna notificación de errores. Describa qué servicios usaría para recibir un correo si la tarea fallase, con ayuda del apartado [Eventos y notificaciones](07-seguridad-monitorizacion-auditoria.md#62-eventos-y-notificaciones).
+    - ¿Qué elementos de acción mostró el informe de evaluación? Para cada regla de transformación, indique qué tipo habría generado la conversión sin ella y qué consecuencia habría tenido en la validación o en las consultas.
+    - ¿Por qué se retiran las claves ajenas antes de la carga y se restablecen después de detener la tarea?
+    - ¿Por qué la tarea de DMS necesita su propia regla de minúsculas, si ya la aplicó DMS Schema Conversion?
+    - El proveedor de datos de MySQL se conecta sin TLS. ¿Por qué no se ha podido evitar y qué medidas limitan el riesgo? ¿Por qué esa limitación no afecta a la confidencialidad de las filas migradas?
+    - El secreto de destino usa el usuario maestro `adminud5`. ¿Por qué lo exige DMS Schema Conversion y qué medidas compensan ese privilegio elevado?
+    - En esta práctica no se ha configurado ninguna notificación de errores. Describa qué servicios usaría para recibir un correo si la tarea fallase, con ayuda del apartado [Eventos y notificaciones](07-seguridad-monitorizacion-auditoria.md#62-eventos-y-notificaciones).
 
 ## Referencias
 
