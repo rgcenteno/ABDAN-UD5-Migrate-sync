@@ -527,15 +527,60 @@ Antes de pulsar **Create migration project**, revise cada regla y relaciónela c
 
 ### Paso 14. Evaluar el esquema de origen
 
-1. Abra el proyecto y, en **Schema conversion**, pulse **Launch schema conversion**. La primera vez tarda unos minutos.
-2. En el panel del origen, despliegue `$username-abdan-prov-mysql`, marque el esquema `ud5` y elija **Actions > Assess**. Confirme con **Assess**.
-3. En la pestaña **Summary**, anote cuántos objetos de almacenamiento y de código se convierten automáticamente.
-4. En **Action items**, revise los elementos que requieren intervención manual.
-5. Elija **Export results > PDF** y guarde el informe como evidencia.
+Abra el proyecto `$username-abdan-sc-proyecto` y, en la pestaña **Schema conversion**, pulse **Launch schema conversion**. La primera vez tarda unos minutos, porque DMS pone en marcha la instancia de conversión en `vpc-abdan`.
+
+#### Cómo se lee la pantalla de conversión
+
+La pantalla tiene tres zonas:
+
+| Zona | Contenido |
+| --- | --- |
+| **Source schema: MySQL** (izquierda) | Árbol del origen. El primer nivel bajo **Servers** no lleva el nombre del proveedor de datos (`$username-abdan-prov-mysql`), sino el *endpoint* de la instancia, `$username-abdan-mysql.<…>.eu-south-2.rds.amazonaws.com`. |
+| Panel central | Arriba, **Source SQL** y **Target SQL** muestran el código del objeto seleccionado en el origen y en el destino. Abajo, **Summary** y **Action items** muestran el resultado de la evaluación o de la conversión. La flecha **⌄** de la parte superior pliega y despliega los paneles de código. |
+| **Target schema: PostgreSQL** (derecha) | Árbol del destino, con el *endpoint* de `$username-abdan-postgres`. Muestra el esquema convertido, que de momento **solo existe dentro del proyecto**, no en la base de datos. |
+
+En los árboles hay dos formas de actuar sobre un objeto, y no son equivalentes:
+
+- La **casilla** indica qué objetos se incluyen en una acción. Al abrir el proyecto aparecen **todas marcadas**, incluidas las extensiones de AWS (*AWS Oracle Extensions*, *AWS SQL Server Extensions*…), que no se deben evaluar ni convertir.
+- El **clic sobre el nombre** selecciona el objeto: sobre él actúa el menú **Actions** y su código aparece en el panel central. Si **Actions** aparece desactivado, haga clic sobre el nombre de un objeto.
+
+![Pantalla de conversión de esquemas antes de la evaluación](img/sc-arbol-origen.png)
+
+**Figura 3.** Estado inicial del proyecto: en los dos árboles están marcadas todas las casillas, y el servidor aparece con el *endpoint* de la instancia de RDS.
+
+#### Evaluación
+
+1. En el panel del origen, desmarque la casilla **Servers** para quitar todas las marcas.
+2. Despliegue `$username-abdan-mysql.<…>` → **Schemas** y marque solo **`ud5`**. Se marcarán también sus tablas, vistas, procedimientos, funciones y eventos.
+3. Haga clic sobre el nombre `ud5` y elija **Actions > Assess**. Confirme con **Assess**.
+4. En la pestaña **Summary**, anote cuántos objetos de almacenamiento y de código se convierten automáticamente.
+5. En **Action items**, revise los elementos que requieren intervención manual.
+6. Elija **Export results > PDF** y guarde el informe como evidencia.
 
 ### Paso 15. Convertir, revisar y aplicar el esquema
 
-Con el esquema `ud5` marcado en el panel del origen, elija **Actions > Convert** y confirme. Después, en el panel del destino, despliegue el esquema `ud5` convertido y revise el código de cada tabla. Compruebe que se han aplicado las reglas:
+La conversión tiene dos fases, que conviene no confundir:
+
+| Acción | Resultado |
+| --- | --- |
+| **Convert** | Genera el esquema de PostgreSQL **dentro del proyecto**. Aparece en el árbol del destino, pero todavía no existe en `$username-abdan-postgres`. |
+| **Apply changes** | Ejecuta el código convertido en `$username-abdan-postgres` y crea realmente el esquema `ud5` y sus tablas. |
+
+#### Convertir
+
+Con `ud5` marcado y seleccionado en el panel del origen, elija **Actions > Convert** y confirme. Al terminar, el árbol del destino muestra `ud5` con sus 9 tablas y el panel **Summary** indica el porcentaje de objetos convertidos.
+
+![Resultado de la conversión en el proyecto](img/sc-conversion.png)
+
+**Figura 4.** Tras **Convert**, el esquema `ud5` aparece en el árbol del destino y **Summary** muestra el resultado. El esquema todavía no existe en la base de datos de destino.
+
+#### Revisar el código convertido
+
+El árbol del destino no muestra las columnas de cada tabla, solo sus restricciones, índices y disparadores. Las columnas se revisan en el código generado:
+
+1. Si los paneles **Source SQL** y **Target SQL** están ocultos, despliéguelos con la flecha **⌄** de la parte superior del panel central.
+2. En el panel del destino, haga clic sobre el **nombre** de una tabla, por ejemplo `trabajadores`. **Target SQL** muestra su sentencia `CREATE TABLE`, y **Source SQL**, la definición original en MySQL.
+3. Compruebe en cada tabla que se han aplicado las reglas:
 
 | Tabla                       | Columna                         | Resultado esperado    |
 | --------------------------- | ------------------------------- | --------------------- |
@@ -546,12 +591,14 @@ Con el esquema `ud5` marcado en el panel del origen, elija **Actions > Convert**
 | `proveedor`, `trabajadores` | `id_country`                    | `BIGINT`              |
 | `usuario_sistema`           | `last_date`                     | `TIMESTAMP(0)`        |
 
-Compruebe también cómo se han convertido el atributo `AUTO_INCREMENT`, las claves `UNIQUE` y las claves ajenas. Si alguna regla no se ha aplicado, modifique las reglas de transformación del proyecto, guarde los cambios y repita la conversión.
+Compruebe también cómo se han convertido el atributo `AUTO_INCREMENT`, las claves `UNIQUE` y las claves ajenas. Si alguna regla no se ha aplicado, modifique las reglas de transformación del proyecto (pestaña **Configuration**), guarde los cambios y repita **Convert**.
 
-Cuando el resultado sea correcto:
+#### Guardar y aplicar
 
-1. Marque el esquema `ud5` en el panel del destino y elija **Actions > Save as SQL**. El código convertido se guarda en el prefijo `sc/` del *bucket*.
-2. Con el esquema `ud5` todavía marcado en el panel del destino, elija **Actions > Apply changes** y confirme con **Apply**.
+1. En el panel del destino, haga clic sobre el nombre del esquema `ud5` y elija **Actions > Save as SQL**. El código convertido se guarda en el prefijo `sc/` del *bucket*.
+2. Con `ud5` todavía seleccionado, elija **Actions > Apply changes** y confirme con **Apply**.
+
+Hasta este momento, una consulta a `$username-abdan-postgres` indicaría que el esquema `ud5` no existe.
 
 Desde `$username-abdan-admin`, descargue el código convertido como evidencia y compruebe que las tablas existen con los tipos esperados:
 
@@ -755,6 +802,8 @@ Marque cada control únicamente cuando disponga de la evidencia indicada.
 | No se conecta Session Manager                    | Sin salida a Internet o sin permisos          | Compruebe que la instancia está en `PrivateSubnet` y que usa el perfil `$username-abdan-ud5-2-admin`.                                                                                                                                                                                              |
 | **Launch schema conversion** o **Assess** fallan | Red, secreto o rol del proyecto               | Revise que `$username-abdan-mysql-sg` y `$username-abdan-postgres-sg` admiten `$username-abdan-dms-sg`, el nombre de los secretos y la política del rol `$username-abdan-ud5-2-sc`. Consulte el grupo de registros `dms-tasks-sct*` en CloudWatch.                                                 |
 | No se aplica una regla de transformación         | Patrón o nombre de columna incorrecto         | Compruebe el nombre exacto en el panel del origen, modifique el proyecto y repita **Convert**.                                                                                                                                                                                                     |
+| El esquema `ud5` no existe en PostgreSQL tras convertir | **Convert** solo genera el esquema en el proyecto | Seleccione `ud5` en el panel del destino y ejecute **Actions > Apply changes** (paso 15). |
+| **Actions** aparece desactivado | Ningún objeto seleccionado | Haga clic sobre el nombre del objeto, no solo en su casilla. |
 | `dnf` agota el tiempo de espera                  | Sin ruta al NAT Gateway                       | Compruebe que la subred usa la tabla `vpc-abdan-private-rt`.                                                                                                                                                                                                                                       |
 | Falla la prueba de conexión por tiempo de espera | Grupo de seguridad                            | Compruebe las entradas desde `$username-abdan-dms-sg`.                                                                                                                                                                                                                                             |
 | Error de certificado                             | Certificado o nombre de servidor incorrecto   | Use `$username-abdan-rds-ca` y el *endpoint* exacto de la consola.                                                                                                                                                                                                                                 |
