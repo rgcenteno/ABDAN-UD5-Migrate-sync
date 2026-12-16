@@ -591,6 +591,10 @@ El árbol del destino no muestra las columnas de cada tabla, solo sus restriccio
 | `proveedor`, `trabajadores` | `id_country`                    | `BIGINT`              |
 | `usuario_sistema`           | `last_date`                     | `TIMESTAMP(0)`        |
 
+![Código de origen y de destino de la tabla trabajadores](img/sc-target-sql.png)
+
+**Figura 5.** Con `trabajadores` seleccionada, **Source SQL** muestra la tabla de MySQL y **Target SQL** la convertida: `salarioBruto` pasa a `salariobruto`, `tinyint(1)` a `SMALLINT` e `int unsigned` a `BIGINT`. La cláusula `WITH (OIDS=FALSE)` la añade la conversión y PostgreSQL 17 la acepta sin efecto.
+
 Compruebe también cómo se han convertido el atributo `AUTO_INCREMENT`, las claves `UNIQUE` y las claves ajenas. Si alguna regla no se ha aplicado, modifique las reglas de transformación del proyecto (pestaña **Configuration**), guarde los cambios y repita **Convert**.
 
 #### Guardar y aplicar
@@ -608,7 +612,34 @@ pg -c "\dt ud5.*"
 pg -c "\d ud5.trabajadores"
 ```
 
-Por último, conceda los permisos a `dms_target` y retire las claves ajenas, guardando su definición para restablecerlas en la conmutación:
+#### Preparar el destino para la carga: retirar las claves ajenas
+
+El esquema aplicado incluye las **claves ajenas** del modelo. Una clave ajena es una regla que la base de datos comprueba en cada inserción: el valor de una columna debe existir en otra tabla. En `ud5` hay seis:
+
+| Tabla             | Columna        | Debe existir en                     |
+| ----------------- | -------------- | ----------------------------------- |
+| `producto`        | `proveedor`    | `proveedor.cif`                     |
+| `producto`        | `id_categoria` | `categoria.id_categoria`            |
+| `categoria`       | `id_padre`     | `categoria.id_categoria` (la misma tabla) |
+| `proveedor`       | `id_country`   | `aux_countries.id`                  |
+| `trabajadores`    | `id_rol`       | `aux_rol_trabajador.id_rol`         |
+| `usuario_sistema` | `id_rol`       | `aux_rol.id_rol`                    |
+
+Por ejemplo, PostgreSQL no admite un producto cuyo proveedor `B12345678` no exista todavía en la tabla `proveedor`: rechaza la fila con el error `violates foreign key constraint`. Esta comprobación protege los datos en el uso normal de la base de datos, pero estorba durante la carga:
+
+- **DMS no carga las tablas en un orden fijo**, sino varias a la vez. Si `producto` se carga antes que `proveedor`, todas sus filas se rechazan, aunque los datos sean correctos.
+- **Una tabla puede referenciarse a sí misma.** En `categoria`, una subcategoría puede llegar antes que su categoría padre, incluso dentro de la misma tabla.
+
+La solución habitual es **retirar las claves ajenas antes de la carga y volver a crearlas al terminar**, cuando ya están todas las filas. Es lo que hace `02-destino-preparar-carga.sql`, dentro de una transacción (`BEGIN … COMMIT`), de modo que, si falla algo, no se aplica ningún cambio:
+
+1. **Concede permisos a `dms_target`.** El usuario de la tarea puede leer y escribir en las tablas de `ud5`, pero no modificar su estructura.
+2. **Crea un esquema auxiliar, `migracion`,** con una tabla, `fk_pendientes`, en la que guarda el nombre y la definición completa de cada clave ajena. Es la «copia de seguridad» de las reglas que se van a retirar.
+3. **Elimina las seis claves ajenas** de las tablas de `ud5`.
+4. **Muestra la lista guardada,** para comprobar que no se ha perdido ninguna.
+
+¿No queda la base de datos desprotegida? Durante la migración, sí, pero el riesgo es aceptable por tres motivos: el origen ya garantizaba la integridad de los datos, ninguna aplicación usa el destino hasta la conmutación y, al volver a crear cada clave ajena en el paso 20, PostgreSQL **comprueba todas las filas existentes**. Si alguna fila incumpliese la regla, la clave no se crearía y el error lo pondría de manifiesto.
+
+Ejecute el script:
 
 === "Comandos bash"
 
@@ -622,7 +653,7 @@ Por último, conceda los permisos a `dms_target` y retire las claves ajenas, gua
     --8<-- "docs/scripts/02-destino-preparar-carga.sql"
     ```
 
-El resultado debe listar las 6 claves ajenas guardadas en `migracion.fk_pendientes`.
+El resultado debe listar las 6 claves ajenas guardadas en `migracion.fk_pendientes`. Puede comprobar que las tablas ya no tienen claves ajenas con `pg -c "\d ud5.producto"`: la sección *Foreign-key constraints* ha desaparecido.
 
 ## Parte IV. Migración de los datos con AWS DMS (40 minutos)
 
@@ -734,7 +765,11 @@ Consulte los posibles fallos de validación, cuyo resultado debe ser cero:
 pg -c "SELECT count(*) FROM awsdms_control.awsdms_validation_failures_v1;"
 ```
 
-Por último, restablezca las claves ajenas y ajuste las secuencias:
+Por último, ejecute `03-destino-postcarga.sql`, que deja el destino listo para que lo usen las aplicaciones:
+
+1. **Vuelve a crear las seis claves ajenas** a partir de las definiciones guardadas en `migracion.fk_pendientes`. Al crearlas, PostgreSQL comprueba todas las filas: si el script termina sin errores, la integridad referencial de los datos migrados está demostrada.
+2. **Ajusta las secuencias.** En PostgreSQL, el equivalente de `AUTO_INCREMENT` es una secuencia que da el siguiente número. DMS inserta las filas con su identificador original, sin pedírselo a la secuencia, que se queda en 1. Sin este ajuste, el primer `INSERT` de una aplicación intentaría usar el identificador 1, que ya existe, y fallaría. El script ajusta cada secuencia para que el siguiente número sea el posterior al máximo de su columna.
+3. **Elimina el esquema auxiliar `migracion`,** que ya no es necesario.
 
 === "Comandos bash"
 
