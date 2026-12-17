@@ -694,6 +694,13 @@ Compruebe que la instancia de replicación `$username-abdan-dms-ri` está en est
 | User name                      | `dms_user`                            | `dms_target`                             |
 | Database name                  | —                                     | `ud5`                                    |
 
+!!! info "¿Por qué aquí se escriben las credenciales y en el paso 11 se guardaron en Secrets Manager?"
+    Los secretos `$username-abdan-sc-origen` y `$username-abdan-sc-destino` solo se usan en **DMS Schema Conversion** (paso 13). Schema Conversion **no admite** credenciales escritas a mano: sus proveedores de datos guardan únicamente el servidor, el puerto y el modo SSL, y el usuario y la contraseña los lee siempre de Secrets Manager, asumiendo el rol `$username-abdan-ud5-2-sc`. Por eso los secretos se crean antes del proyecto.
+
+    Los *endpoints* de la tarea de DMS son otra pieza, y admiten las dos formas: escribir el usuario y la contraseña (**Provide access information manually**) o leerlos de un secreto (**AWS Secrets Manager**). Además, no usan los mismos usuarios: la conversión se conecta con `sc_user` y `adminud5`, y la tarea, con `dms_user` y `dms_target`, que tienen los privilegios justos para leer el origen y escribir los datos. Usar Secrets Manager aquí exigiría dos secretos más.
+
+    En la práctica se escriben a mano para no alargarla: los secretos se usan solo donde son obligatorios. En un proyecto real conviene usar Secrets Manager también en los *endpoints*: nadie escribe contraseñas en la consola, las credenciales quedan en un único lugar, cifradas y con registro de cada acceso, y se pueden rotar sin modificar la tarea.
+
 Antes de guardar cada *endpoint*, ejecute **Test endpoint connection** con `$username-abdan-dms-ri`. Ambas pruebas deben terminar como **successful**.
 
 !!! example "CAPTURA C3 para la entrega: endpoints con TLS"
