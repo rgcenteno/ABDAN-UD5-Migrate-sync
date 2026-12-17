@@ -129,6 +129,11 @@ La conversión automática se ajusta con estas **reglas de transformación**, in
 
 La práctica se realiza en `vpc-abdan` (`10.0.0.0/16`), que el profesorado mantiene desplegada en la cuenta. Es común a todo el grupo: no modifique sus subredes, tablas de rutas ni endpoints. Todos los recursos de la práctica van en sus subredes privadas (`PrivateSubnet`, `PrivateSubnet2` y `PrivateSubnet3`). Salen a Internet por el NAT Gateway, y a Amazon S3 por el endpoint de puerta de enlace de la VPC, como se explica en el apartado [Conectividad privada](07-seguridad-monitorizacion-auditoria.md#5-conectividad-privada).
 
+!!! example "Evidencias para la entrega"
+    A lo largo de la práctica encontrará **nueve avisos como este**, numerados de **C1** a **C9**. Cada uno indica una captura que debe hacer **en ese momento**, porque después los recursos cambian o se eliminan. Guarde cada captura con su número (`C1.png`, `C2.png`…) y péguelas en orden en la memoria (apartado 9).
+
+    Para capturar una zona de la pantalla: **Windows**, `Windows + Mayús + S`; **macOS**, `Cmd + Mayús + 4`; **Linux**, la tecla `Impr Pant` o la herramienta de capturas del escritorio. No incluya contraseñas en ninguna captura.
+
 ---
 
 ## Parte I. Permisos y almacenamiento (25 minutos)
@@ -450,6 +455,11 @@ psql "host=$PG_HOST port=5432 dbname=ud5 user=adminud5 sslmode=disable" -c "SELE
 
 El resultado debe ser un error `FATAL` similar a `no pg_hba.conf entry for host "...", user "adminud5", database "ud5", no encryption`.
 
+!!! example "CAPTURA C1 para la entrega: TLS obligatorio en PostgreSQL"
+    **Qué debe verse:** la sesión con `ssl = t` y el error `FATAL … no encryption` de la conexión sin TLS.
+
+    **Cómo:** haga la captura de la ventana del terminal de Session Manager, con los comandos y su salida visibles. Guárdela como `C1.png`.
+
 ## Parte III. Conversión del esquema con DMS Schema Conversion (40 minutos)
 
 ### Paso 11. Guardar las credenciales en Secrets Manager
@@ -560,7 +570,7 @@ En los árboles hay dos formas de actuar sobre un objeto, y no son equivalentes:
 3. Haga clic sobre el nombre `ud5` y elija **Actions > Assess**. Confirme con **Assess**.
 4. En la pestaña **Summary**, anote cuántos objetos de almacenamiento y de código se convierten automáticamente.
 5. En **Action items**, revise los elementos que requieren intervención manual.
-6. Elija **Export results > PDF** y guarde el informe como evidencia.
+6. Elija **Export results > PDF**. El informe se guarda en el *bucket*, en `sc/$username-abdan-sc-proyecto/`, con un nombre como `MYSQL_POSTGRESQL_<fecha>.pdf`. En el paso 15 se descargará a la instancia de administración, y forma parte de la entrega.
 
 ### Paso 15. Convertir, revisar y aplicar el esquema
 
@@ -601,6 +611,11 @@ El árbol del destino no muestra las columnas de cada tabla, solo sus restriccio
 **Figura 5.** Con `trabajadores` seleccionada, **Source SQL** muestra la tabla de MySQL y **Target SQL** la convertida: `salarioBruto` pasa a `salariobruto`, `tinyint(1)` a `SMALLINT` e `int unsigned` a `BIGINT`. La cláusula `WITH (OIDS=FALSE)` la añade la conversión y PostgreSQL 17 la acepta sin efecto.
 
 Compruebe también cómo se han convertido el atributo `AUTO_INCREMENT`, las claves `UNIQUE` y las claves ajenas. Si alguna regla no se ha aplicado, modifique las reglas de transformación del proyecto (pestaña **Configuration**), guarde los cambios y repita **Convert**.
+
+!!! example "CAPTURA C2 para la entrega: esquema convertido"
+    **Qué debe verse:** **Source SQL** y **Target SQL** de la tabla `trabajadores`, como en la figura 5, con las columnas en minúsculas y los tipos `SMALLINT` y `BIGINT`.
+
+    **Cómo:** haga la captura de la ventana del navegador con la consola de AWS. Guárdela como `C2.png`.
 
 #### Guardar y aplicar
 
@@ -680,6 +695,11 @@ Compruebe que la instancia de replicación `$username-abdan-dms-ri` está en est
 | Database name                  | —                                     | `ud5`                                    |
 
 Antes de guardar cada *endpoint*, ejecute **Test endpoint connection** con `$username-abdan-dms-ri`. Ambas pruebas deben terminar como **successful**.
+
+!!! example "CAPTURA C3 para la entrega: endpoints con TLS"
+    **Qué debe verse:** el detalle del *endpoint* `$username-abdan-destino-postgres` con **SSL mode: verify-full** y, en su pestaña **Connections**, la prueba de conexión con estado **successful**.
+
+    **Cómo:** haga la captura de la ventana del navegador con la consola de AWS. Guárdela como `C3.png`.
 
 ### Paso 17. Crear e iniciar la tarea
 
@@ -766,6 +786,11 @@ Abra la tarea en **DMS > Migrate or replicate > Tasks** y compruebe:
 | `trabajadores`       | 742            |
 | `usuario_sistema`    | 3              |
 
+!!! example "CAPTURA C4 para la entrega: carga completa y validación"
+    **Qué debe verse:** la pestaña **Table statistics** con el **Summary** desplegado (**9 Table completed** y **9 Validated**) y el estado de la tarea **Load complete, replication ongoing**.
+
+    **Cómo:** haga la captura de la ventana del navegador con la consola de AWS. Guárdela como `C4.png`.
+
 #### Registros de la tarea en CloudWatch
 
 En el paso 17 se activaron los registros de la tarea. DMS escribe en ellos, línea a línea, lo que hace en cada momento: conexiones a los *endpoints*, inicio y fin de la carga de cada tabla, paso a la replicación, avisos y errores. Son importantes por tres motivos:
@@ -786,9 +811,9 @@ Para localizar esas fases:
 1. En **CloudWatch > Logs > Log management**, pestaña **Log groups**, escriba `dms-tasks` en el cuadro de búsqueda y desmarque **Exact match**. Aparecerán los grupos de DMS de la cuenta: el de su tarea, `dms-tasks-$username-abdan-dms-ri`, que lleva el nombre de su instancia de replicación, y uno o varios `dms-tasks-sct-<identificador>`, de DMS Schema Conversion, que son los primeros que hay que consultar si **Launch schema conversion**, **Assess** o **Convert** fallan.
 2. Abra `dms-tasks-$username-abdan-dms-ri` y, en **Log streams**, su única secuencia, `dms-task-<identificador>`.
 3. En el cuadro **Filter events**, escriba un término para mostrar solo las líneas que lo contienen; para buscar una frase, escríbala entre comillas dobles:
-   - `load` muestra la carga completa: para cada tabla hay una línea de inicio y otra de fin, con el número de filas cargadas, que debe coincidir con la tabla anterior.
-   - `CDC` o `replication` muestran el momento en que termina la carga y la tarea pasa a replicar cambios.
-   - `]E:` muestra solo los errores, y `]W:`, solo los avisos. Si la tarea ha ido bien, no debería haber errores.
+    - `load` muestra la carga completa: para cada tabla hay una línea de inicio y otra de fin, con el número de filas cargadas, que debe coincidir con la tabla anterior.
+    - `CDC` o `replication` muestran el momento en que termina la carga y la tarea pasa a replicar cambios.
+    - `]E:` muestra solo los errores, y `]W:`, solo los avisos. Si la tarea ha ido bien, no debería haber errores.
 
 > El texto exacto de los mensajes puede cambiar entre versiones de DMS; si un término no devuelve resultados, pruebe con otro o recorra el registro desde el principio. Si la página de la secuencia no carga, use **Search log group** desde el grupo, que permite el mismo filtro.
 
@@ -809,6 +834,11 @@ my -e "SELECT user, host, ssl_type FROM mysql.user WHERE user IN ('dms_user', 's
 ```
 
 `dms_user` debe mostrar `ssl_type = ANY` (TLS obligatorio) y `sc_user`, un valor vacío, por la limitación de DMS Schema Conversion explicada en el paso 12.
+
+!!! example "CAPTURA C5 para la entrega: conexiones de DMS cifradas"
+    **Qué debe verse:** la salida de las dos consultas anteriores: la sesión de `dms_target` con `ssl = t` y el `ssl_type` de `dms_user` y `sc_user`.
+
+    **Cómo:** haga la captura de la ventana del terminal de Session Manager, con los comandos y su salida visibles. Guárdela como `C5.png`.
 
 ### Paso 19. Probar la replicación
 
@@ -834,6 +864,11 @@ pg -c "SELECT id_producto, codigo, nombre, descripcion, coste
 ```
 
 En **Table statistics** deben figurar los cambios: `log` (1 inserción y 1 eliminación), `producto` (1 inserción y 1 actualización) y `trabajadores` (1 actualización).
+
+!!! example "CAPTURA C6 para la entrega: replicación de cambios (CDC)"
+    **Qué debe verse:** **Table statistics** con las columnas **Inserts**, **Deletes** y **Updates** de `log`, `producto` y `trabajadores` (desplace la tabla si es necesario).
+
+    **Cómo:** haga la captura de la ventana del navegador con la consola de AWS. Guárdela como `C6.png`.
 
 ### Paso 20. Realizar la conmutación
 
@@ -888,6 +923,11 @@ Por último, ejecute `03-destino-postcarga.sql`, que deja el destino listo para 
 
 El script muestra un aviso por cada secuencia ajustada.
 
+!!! example "CAPTURA C7 para la entrega: conmutación"
+    **Qué debe verse:** el resultado `0` de la consulta de fallos de validación y la salida de `03-destino-postcarga.sql`, con los avisos de las secuencias ajustadas.
+
+    **Cómo:** haga la captura de la ventana del terminal de Session Manager, con los comandos y su salida visibles. Guárdela como `C7.png`.
+
 ## Parte V. Verificación (15 minutos)
 
 ### Paso 21. Verificar la integridad
@@ -914,6 +954,30 @@ pg -c "DELETE FROM ud5.log WHERE operacion = 'test';"
 
 Deben aparecer 6 claves ajenas, `id_log` debe valer 5 y el `UPDATE` debe fallar por violación de clave ajena.
 
+!!! example "CAPTURA C8 para la entrega: integridad verificada"
+    **Qué debe verse:** el mensaje `INTEGRIDAD VERIFICADA`, la lista de las 6 claves ajenas, el `id_log` devuelto y el error del `UPDATE`.
+
+    **Cómo:** haga la captura de la ventana del terminal de Session Manager, con los comandos y su salida visibles. Guárdela como `C8.png`.
+
+#### Comprobar el cifrado en reposo y la exposición a Internet
+
+Abra **CloudShell** desde la barra superior de la consola (icono `>_`), con la región `eu-south-2` seleccionada, y ejecute estos dos comandos, sustituyendo `<su-username>`. Muestran, en una tabla, si sus bases de datos están cifradas y si alguna instancia es accesible desde Internet:
+
+```bash
+aws rds describe-db-instances --output table \
+  --query "DBInstances[?starts_with(DBInstanceIdentifier, '<su-username>-abdan')].{Instancia:DBInstanceIdentifier,Cifrada:StorageEncrypted,Publica:PubliclyAccessible}"
+
+aws dms describe-replication-instances --output table \
+  --query "ReplicationInstances[?starts_with(ReplicationInstanceIdentifier, '<su-username>-abdan')].{Instancia:ReplicationInstanceIdentifier,Publica:PubliclyAccessible}"
+```
+
+Las dos instancias de RDS deben mostrar `Cifrada = True`, y las tres instancias, `Publica = False`.
+
+!!! example "CAPTURA C9 para la entrega: cifrado y exposición"
+    **Qué debe verse:** las dos tablas anteriores en CloudShell.
+
+    **Cómo:** haga la captura de la ventana de CloudShell. Guárdela como `C9.png`.
+
 Por último, copie las evidencias al *bucket*:
 
 ```bash
@@ -922,16 +986,18 @@ aws s3 cp evidencias/ s3://$BUCKET/evidencias/ --recursive
 
 ## 6. Lista de comprobación
 
-Marque cada control únicamente cuando disponga de la evidencia indicada.
+Use esta lista para comprobar, antes de entregar, que la migración cumple los controles de seguridad e integridad. No se entrega: la última columna indica dónde está la evidencia de cada control dentro de la entrega.
 
-| Control                                                                     | Evidencia exigida                                                                                                                                                                                              | Paso           | Comprobado |
-| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |:--------------:|:----------:|
-| Los datos viajan cifrados con TLS.                                          | *Endpoints* en `verify-full`, `dms_user` con `REQUIRE SSL`, conexión sin TLS rechazada en PostgreSQL y consultas de sesiones TLS de DMS (el proveedor de MySQL va sin TLS por limitación de Schema Conversion) | 10, 12, 16, 18 | ☐          |
-| Los datos están cifrados en reposo.                                         | Las dos instancias con **Encryption: Enabled** y el *bucket* con SSE-S3                                                                                                                                        | 3, 5, 6        | ☐          |
-| Los roles y usuarios tienen solo los permisos necesarios.                   | Políticas de los roles `$username-abdan-ud5-2-*` y privilegios de `dms_user`, `sc_user` y `dms_target`                                                                                                         | 1, 9, 10, 15   | ☐          |
-| Los recursos no están expuestos a Internet.                                 | **Public access: No** en RDS y DMS, e instancia de administración sin IP pública                                                                                                                               | 5, 6, 7, 8     | ☐          |
-| Los registros de la migración se envían a CloudWatch.                       | Grupo de registros de la tarea con la carga y el CDC                                                                                                                                                           | 18             | ☐          |
-| La integridad final se ha verificado con recuentos y sumas de comprobación. | Tablas en **Validated**, cero fallos y `diff` sin diferencias                                                                                                                                                  | 18, 20, 21     | ☐          |
+| Control | Dónde está en la entrega |
+| --- | --- |
+| Los datos viajan cifrados con TLS (con la excepción del proveedor de MySQL, explicada en el paso 12). | Capturas C1, C3 y C5 |
+| El esquema se ha convertido con las reglas de transformación. | Informe `MYSQL_POSTGRESQL_<fecha>.pdf` y captura C2 |
+| Los datos están cifrados en reposo. | Captura C9 (el *bucket* usa SSE-S3 por defecto, paso 3) |
+| Los recursos no están expuestos a Internet. | Captura C9 |
+| La carga y la replicación han funcionado. | Capturas C4 y C6 |
+| La integridad final se ha verificado con recuentos y sumas de comprobación. | Capturas C7 y C8, y los ficheros `.tsv` |
+| Los roles y usuarios tienen solo los permisos necesarios. | Sin captura: el profesorado lo revisa en la cuenta |
+| Los registros de la migración se envían a CloudWatch. | Sin captura: el profesorado lo revisa en la cuenta |
 
 ## 7. Resolución de problemas
 
@@ -952,6 +1018,8 @@ Marque cada control únicamente cuando disponga de la evidencia indicada.
 
 ## 8. Limpieza de recursos
 
+Antes de empezar, compruebe que tiene las nueve capturas y que ha descargado los ficheros de `evidencias/` (apartado 9): al vaciar el *bucket* se pierden.
+
 Elimine los recursos en este orden para evitar dependencias y costes:
 
 1. Tarea `$username-abdan-migracion`, *endpoints* de DMS y `$username-abdan-dms-ri`.
@@ -965,17 +1033,51 @@ Elimine los recursos en este orden para evitar dependencias y costes:
 
 ## 9. Entrega
 
-Entregue una memoria en PDF con:
+Entregue un único fichero comprimido, `$username-ud5-dms.zip`, con este contenido:
 
-1. La lista de comprobación completada y las capturas exigidas, sin contraseñas ni valores secretos.
-2. El informe de evaluación de DMS Schema Conversion, el código convertido (`evidencias/sc/`) y los archivos `final-mysql.tsv` y `final-postgres.tsv`.
-3. La respuesta razonada a estas cuestiones:
-   - ¿Qué elementos de acción mostró el informe de evaluación? Para cada regla de transformación, indique qué tipo habría generado la conversión sin ella y qué consecuencia habría tenido en la validación o en las consultas.
-   - ¿Por qué se retiran las claves ajenas antes de la carga y se restablecen después de detener la tarea?
-   - ¿Por qué la tarea de DMS necesita su propia regla de minúsculas, si ya la aplicó DMS Schema Conversion?
-   - El proveedor de datos de MySQL se conecta sin TLS. ¿Por qué no se ha podido evitar y qué medidas limitan el riesgo? ¿Por qué esa limitación no afecta a la confidencialidad de las filas migradas?
-   - El secreto de destino usa el usuario maestro `adminud5`. ¿Por qué lo exige DMS Schema Conversion y qué medidas compensan ese privilegio elevado?
-   - En esta práctica no se ha configurado ninguna notificación de errores. Describa qué servicios usaría para recibir un correo si la tarea fallase, con ayuda del apartado [Eventos y notificaciones](07-seguridad-monitorizacion-auditoria.md#62-eventos-y-notificaciones).
+```text
+$username-ud5-dms.zip
+├── memoria.pdf
+└── evidencias/
+    ├── base-mysql.tsv
+    ├── final-mysql.tsv
+    ├── final-postgres.tsv
+    └── MYSQL_POSTGRESQL_<fecha>.pdf
+```
+
+**Ficheros de `evidencias/`.** Los genera la propia práctica y están en el *bucket*, bajo el prefijo `evidencias/` (paso 21). Descárguelos a su equipo desde la consola de S3 **antes de la limpieza**: abra el *bucket*, entre en `evidencias/`, marque cada fichero y pulse **Download**. El informe de evaluación está en `evidencias/sc/$username-abdan-sc-proyecto/`.
+
+| Fichero | Paso | Qué demuestra |
+| --- | --- | --- |
+| `base-mysql.tsv` | 9 | Recuentos y sumas de comprobación del origen antes de migrar |
+| `final-mysql.tsv` | 21 | Lo mismo en el origen, tras la prueba de replicación |
+| `final-postgres.tsv` | 21 | Lo mismo en el destino; debe coincidir con `final-mysql.tsv` |
+| `MYSQL_POSTGRESQL_<fecha>.pdf` | 14 | Informe de evaluación de DMS Schema Conversion |
+
+**`memoria.pdf`.** Un documento breve con dos apartados:
+
+1. **Capturas.** Las nueve capturas C1 a C9, en orden, cada una con su número y una línea que diga qué muestra. Los avisos de cada paso indican qué debe verse en cada una. No incluya contraseñas.
+
+    | Captura | Paso | Contenido |
+    | --- | --- | --- |
+    | C1 | 10 | TLS obligatorio en PostgreSQL |
+    | C2 | 15 | Esquema convertido de `trabajadores` |
+    | C3 | 16 | *Endpoint* de destino en `verify-full` y prueba de conexión |
+    | C4 | 18 | Carga completa y validación |
+    | C5 | 18 | Conexiones de DMS cifradas |
+    | C6 | 19 | Cambios replicados por el CDC |
+    | C7 | 20 | Conmutación |
+    | C8 | 21 | Integridad verificada |
+    | C9 | 21 | Cifrado en reposo y exposición |
+
+2. **Cuestiones.** La respuesta razonada a estas preguntas:
+
+    - ¿Qué elementos de acción mostró el informe de evaluación? Para cada regla de transformación, indique qué tipo habría generado la conversión sin ella y qué consecuencia habría tenido en la validación o en las consultas.
+    - ¿Por qué se retiran las claves ajenas antes de la carga y se restablecen después de detener la tarea?
+    - ¿Por qué la tarea de DMS necesita su propia regla de minúsculas, si ya la aplicó DMS Schema Conversion?
+    - El proveedor de datos de MySQL se conecta sin TLS. ¿Por qué no se ha podido evitar y qué medidas limitan el riesgo? ¿Por qué esa limitación no afecta a la confidencialidad de las filas migradas?
+    - El secreto de destino usa el usuario maestro `adminud5`. ¿Por qué lo exige DMS Schema Conversion y qué medidas compensan ese privilegio elevado?
+    - En esta práctica no se ha configurado ninguna notificación de errores. Describa qué servicios usaría para recibir un correo si la tarea fallase, con ayuda del apartado [Eventos y notificaciones](07-seguridad-monitorizacion-auditoria.md#62-eventos-y-notificaciones).
 
 ## Referencias
 
