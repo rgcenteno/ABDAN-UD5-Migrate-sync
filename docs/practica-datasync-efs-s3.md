@@ -18,6 +18,16 @@ En ambos casos se comprobará que la segunda ejecución es **incremental** (solo
 
 *Las dos vías de la práctica: `aws s3 sync` desde la instancia (A) y DataSync directamente entre EFS y S3 (B).*
 
+!!! info "¿Por qué Amazon EFS y no un servidor NFS local?"
+    El caso habitual de esta migración es un **servidor de ficheros de la propia empresa** (un NAS o un servidor Linux que comparte carpetas por NFS) cuyo contenido se quiere copiar a Amazon S3. Reproducirlo exigiría instalar y configurar un servidor NFS en un equipo local o en una máquina virtual, y conectarlo de forma segura con AWS. Para centrar la práctica en la transferencia, se usa **Amazon EFS**, que es un sistema de ficheros NFS gestionado por AWS y que se crea en pocos minutos.
+
+    La operativa sería muy similar con un servidor NFS local:
+
+    - **Con `aws s3 sync`**, no cambia nada: se monta la carpeta compartida en un equipo con la AWS CLI y se ejecutan los mismos comandos.
+    - **Con DataSync**, la tarea, las opciones (exclusiones, verificación, ejecución incremental) y la ubicación de destino en S3 son las mismas. La diferencia está en el origen: se crea una ubicación de tipo **NFS** en lugar de **Amazon EFS**, y hace falta desplegar un **agente** de DataSync junto al servidor, como máquina virtual o como instancia EC2, que lee los ficheros y los envía cifrados a AWS. Con EFS no hay agente, porque DataSync accede directamente al sistema de ficheros desde la VPC.
+
+    Los agentes y las ubicaciones NFS se explican en el apartado [AWS DataSync](03-aws-datasync.md) de los apuntes.
+
 Todos los recursos que cree se llaman `$username-abdan-<recurso>`, donde `$username` es la primera letra del nombre, la primera del primer apellido y el segundo apellido completo, en minúsculas y sin tildes (por ejemplo, `rgcenteno-abdan-efs`). Las excepciones son los recursos comunes que ya existen en la cuenta, descritos en el paso 0.
 
 !!! warning "Cuenta compartida"
